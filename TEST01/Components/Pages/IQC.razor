@@ -40,7 +40,10 @@
                     <table class="iqc-table">
                         <thead>
                             <tr>
+                                <th style="width:24px;"></th>
+                                <th>排序</th>
                                 <th>收貨單號</th>
+                                <th>Vendor</th>
                                 <th>PO - 項次</th>
                                 <th>類別</th>
                                 <th>料號</th>
@@ -51,10 +54,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var item in Inventory.Where(i => i.Status == "待檢驗"))
+                            @{ int dashboardRowIdx = 1; }
+                            @foreach (var item in Inventory.Where(i => i.Status == "待檢驗").OrderByDescending(i => i.IsUrgent))
                             {
-                                <tr class="hoverable">
+                                <tr class="hoverable" style="@(item.IsUrgent ? "background-color: #fff4e6;" : "")">
+                                    <td class="text-center">
+                                        @if(item.IsUrgent)
+                                        {
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                        }
+                                    </td>
+                                    <td class="text-center td-gray">@(dashboardRowIdx++)</td>
                                     <td class="td-time">@item.ReceiveNo</td>
+                                    <td class="td-time">@item.Vendor</td>
                                     <td class="td-po">@item.Po #@item.LineItem</td>
                                     <td><span class="tag-gray">@item.Category</span></td>
                                     <td>
@@ -88,13 +100,9 @@
                         <div class="filter-col span-3">
                             <label class="field-label">紀錄時間範圍</label>
                             <div class="date-range">
-                                <div class="date-placeholder">年/月/日
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                                </div>
+                                <input type="date" class="field-input" @bind="StartDate" max="@EndDate?.ToString("yyyy-MM-dd")" />
                                 <span class="date-sep">~</span>
-                                <div class="date-placeholder">年/月/日
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                                </div>
+                                <input type="date" class="field-input" @bind="EndDate" min="@StartDate?.ToString("yyyy-MM-dd")" />
                             </div>
                         </div>
                         <div class="filter-col span-3">
@@ -106,7 +114,7 @@
                         </div>
                         <div class="filter-col span-4">
                             <label class="field-label">快速關鍵字檢索</label>
-                            <input type="text" class="field-input" placeholder="進貨單、品名或供應商..." />
+                            <input type="text" class="field-input" placeholder="進貨單、品名或供應商..." @bind="SearchKeyword" @bind:event="oninput" />
                         </div>
                         <div class="filter-col span-2">
                             <label class="field-label">&nbsp;</label>
@@ -121,7 +129,9 @@
                     <table class="iqc-table">
                         <thead>
                             <tr>
+                                <th style="width:24px;"></th>
                                 <th class="text-center">序號</th>
+                                <th>檢驗單號</th>
                                 <th>收貨單號</th>
                                 <th>料件名稱</th>
                                 <th>紀錄時間 ▼</th>
@@ -132,10 +142,26 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var rec in HistoryRecords.Where(r => StatusFilter == "全部" || r.Status == StatusFilter))
+                            @foreach (var rec in HistoryRecords.Where(r => 
+                                (StatusFilter == "全部" || r.Status == StatusFilter) &&
+                                (string.IsNullOrWhiteSpace(SearchKeyword) || 
+                                 r.Vendor.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase) ||
+                                 r.DocNo.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase) ||
+                                 r.ItemName.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase) ||
+                                 r.IqcNo.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase)) &&
+                                (!StartDate.HasValue || (DateTime.TryParse(r.Time, out var rTimeStart) && rTimeStart.Date >= StartDate.Value.Date)) &&
+                                (!EndDate.HasValue || (DateTime.TryParse(r.Time, out var rTimeEnd) && rTimeEnd.Date <= EndDate.Value.Date))
+                            ))
                             {
                                 <tr class="hoverable">
+                                    <td class="text-center">
+                                        @if(rec.IsUrgent)
+                                        {
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                        }
+                                    </td>
                                     <td class="text-center td-gray">@rec.Id</td>
+                                    <td class="td-po" style="color:#2563eb;font-weight:700;">@rec.IqcNo</td>
                                     <td class="td-po">@rec.DocNo</td>
                                     <td class="td-name">@rec.ItemName</td>
                                     <td class="td-time">@rec.Time</td>
@@ -181,11 +207,12 @@
                                 var formStds   = GetStdNodesForItem(SelectedItem);
                             }
                             @* ── 基本資訊列 ── *@
-                            <div class="info-panel" style="grid-template-columns: 1fr 1.4fr 1fr 1.2fr 1.2fr 0.6fr 1fr 1fr;">
-                                <div><label class="field-label">檢驗單號</label><p class="info-val blue">-</p></div>
+                            <div class="info-panel" style="grid-template-columns: 1.2fr 1.4fr 1.2fr 1fr 1.2fr 1.2fr 0.6fr 1fr 1fr;">
+                                <div><label class="field-label">檢驗單號</label><p class="info-val blue">@(string.IsNullOrEmpty(SelectedItem.IqcNo) ? "-" : SelectedItem.IqcNo)</p></div>
                                 <div><label class="field-label">收貨單號</label><p class="info-val mono">@SelectedItem.ReceiveNo</p></div>
+                                <div><label class="field-label">供應商 (VENDOR)</label><p class="info-val mono">@SelectedItem.Vendor</p></div>
                                 <div><label class="field-label">來源 PO</label><p class="info-val mono">#@SelectedItem.Po</p></div>
-                                <div><label class="field-label">料號</label><p class="info-val mono">#@SelectedItem.PartNo</p></div>
+                                <div><label class="field-label">料號</label><p class="info-val mono">@(!string.IsNullOrEmpty(SelectedItem.PartNo) ? $"#{SelectedItem.PartNo}" : "-")</p></div>
                                 <div><label class="field-label">品名規格</label><p class="info-val">@(partMaster?.PartName ?? SelectedItem.Name)</p></div>
                                 <div><label class="field-label">類別</label><span class="tag-blue">@SelectedItem.Category</span></div>
                                 <div><label class="field-label">料件規格</label><p class="info-val">@(partMaster?.Spec ?? "-")</p></div>
@@ -478,29 +505,84 @@
                                                                
 
                                 <div class="flex-field">
-                                    <label class="field-label" style="margin-bottom: 10px; display: block;">檢驗標準設定</label>
-                                    <div class="inspection-button-group">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                                        <label class="field-label">檢驗標準設定</label>
+                                        <span style="font-size:10px; color:#64748b; background:#e2e8f0; padding:2px 6px; border-radius:4px; font-weight:bold;">由 ERP 同步</span>
+                                    </div>
+                                    <div class="inspection-button-group" style="display: flex; flex-direction: row; flex-wrap: wrap; gap: 15px; opacity: 0.6; pointer-events: none; filter: grayscale(100%); padding: 5px 0;">
                                         <label class="method-option">
-                                            <input type="radio" name="inspect" value="None" @onchange='() => PartInspectMethod = "None"' checked='@(PartInspectMethod == "None")' />
+                                            <input type="radio" name="inspect" value="None" @onchange='() => PartInspectMethod = "None"' checked='@(PartInspectMethod == "None")' disabled />
                                             <span>免驗</span>
                                         </label>
                                         <label class="method-option">
-                                            <input type="radio" name="inspect" value="Reduced" @onchange='() => PartInspectMethod = "Reduced"' checked='@(PartInspectMethod == "Reduced")' />
+                                            <input type="radio" name="inspect" value="Reduced" @onchange='() => PartInspectMethod = "Reduced"' checked='@(PartInspectMethod == "Reduced")' disabled />
                                             <span>抽驗(減量)</span>
                                         </label>
                                         <label class="method-option">
-                                            <input type="radio" name="inspect" value="Normal" @onchange='() => PartInspectMethod = "Normal"' checked='@(PartInspectMethod == "Normal")' />
+                                            <input type="radio" name="inspect" value="Normal" @onchange='() => PartInspectMethod = "Normal"' checked='@(PartInspectMethod == "Normal")' disabled />
                                             <span>抽驗(正常)</span>
                                         </label>
                                         <label class="method-option">
-                                            <input type="radio" name="inspect" value="Tightened" @onchange='() => PartInspectMethod = "Tightened"' checked='@(PartInspectMethod == "Tightened")' />
+                                            <input type="radio" name="inspect" value="Tightened" @onchange='() => PartInspectMethod = "Tightened"' checked='@(PartInspectMethod == "Tightened")' disabled />
                                             <span>抽驗(加嚴)</span>
                                         </label>
                                         <label class="method-option">
-                                            <input type="radio" name="inspect" value="Full" @onchange='() => PartInspectMethod = "Full"' checked='@(PartInspectMethod == "Full")' />
+                                            <input type="radio" name="inspect" value="Full" @onchange='() => PartInspectMethod = "Full"' checked='@(PartInspectMethod == "Full")' disabled />
                                             <span>全檢</span>
                                         </label>
                                     </div>
+                                </div>
+
+                                <div class="flex-field" style="margin-top: 10px;">
+                                    <label class="field-label" style="margin-bottom: 5px; display: block;">目前需要檢驗的項目 (由 SUB-TYPE 帶出)</label>
+                                    @if (string.IsNullOrEmpty(PartSubItem))
+                                    {
+                                        <div style="font-size: 12px; color: #9ca3af; font-style: italic; background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px dashed #cbd5e1;">請先選擇 TYPE 與 SUB-TYPE 即可預覽需檢驗項目</div>
+                                    }
+                                    else
+                                    {
+                                        var mappedCat = "整機使用類";
+                                        if (!string.IsNullOrEmpty(PartType)) {
+                                            if (PartType.Contains("B")) mappedCat = "車廂類";
+                                            else if (PartType.Contains("C")) mappedCat = "包裝材料類";
+                                        }
+
+                                        var matchingStds = StdNodes.Where(x => x.Category == mappedCat && x.Item == PartSubItem)
+                                            .Where(x => 
+                                                (PartInspectMethod == "Full" && x.ApplyFull) ||
+                                                (PartInspectMethod == "Tightened" && x.ApplySampleStrict) ||
+                                                (PartInspectMethod == "Normal" && x.ApplySample) ||
+                                                (PartInspectMethod == "Reduced" && x.ApplySampleReduced) ||
+                                                (PartInspectMethod == "None" && x.ApplyExempt)
+                                            ).ToList();
+                                        
+                                        var methodLabel = PartInspectMethod switch {
+                                            "Full" => "全檢", "Tightened" => "抽驗(加嚴)", "Normal" => "抽驗(正常)", "Reduced" => "抽驗(減量)", "None" => "免驗", _ => "未設定"
+                                        };
+
+                                        if (matchingStds.Any())
+                                        {
+                                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; max-height: 220px; overflow-y: auto;">
+                                                <ul style="margin: 0; padding-left: 0; list-style-type: none; font-size: 13px; color: #334155; line-height: 1.6;">
+                                                    @foreach (var std in matchingStds)
+                                                    {
+                                                        <li style="margin-bottom: 10px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px;">
+                                                            <div style="display: flex; align-items: center; gap: 8px;">
+                                                                <span style="font-size:11px; font-weight:900; background:#dbeafe; color:#1d4ed8; padding:2px 8px; border-radius:4px;">@std.InspArea</span>
+                                                                <strong>@std.CheckPoint</strong>
+                                                            </div>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div style="font-size: 12px; color: #d97706; font-style: italic; background: #fffbeb; padding: 12px; border-radius: 6px; border: 1px dashed #fcd34d;">
+                                               此料件為「@methodLabel」，暫無需檢驗的細項資料。
+                                            </div>
+                                        }
+                                    }
                                 </div>
                             </div>
 
@@ -742,6 +824,9 @@
 @code {
     private string ActiveTab = "dashboard";
     private string StatusFilter = "全部";
+    private string SearchKeyword = "";
+    private DateTime? StartDate { get; set; } = null;
+    private DateTime? EndDate { get; set; } = null;
     private InventoryItem? SelectedItem = null;
     private string PartNumber = "";
     private string PartName = "";
@@ -779,7 +864,7 @@
         }
 
         var existing = PartMasterList.FirstOrDefault(p => p.PartNo == PartNumber);
-        
+
         string methodText = PartInspectMethod switch {
             "None" => "免驗",
             "Reduced" => "抽驗(減量)",
@@ -788,7 +873,7 @@
             "Full" => "全檢",
             _ => "抽驗(正常)"
         };
-        
+
         string typeText = PartType.Contains("A") ? "A 類" : 
                          PartType.Contains("B") ? "B 類" : "C 類";
 
@@ -946,26 +1031,38 @@
         new TabItem { Id = "std_config",         Label = "檢驗項目設定", Icon = "settings"     },
         new TabItem { Id = "special_acceptance", Label = "特採作業",     Icon = "shield-check" },
         new TabItem { Id = "anomaly",            Label = "異常管理",     Icon = "alert-circle" }
-       
+
     };
 
     private List<InventoryItem> Inventory = new()
     {
-        new InventoryItem { Id = "REC-1001", ReceiveNo = "VC54072439IN202603010001", Po = "PO-20260301", LineItem = "10", PartNo = "DALT01-240-205-35", Name = "整機 (上、下座)",  Category = "整機", Status = "待檢驗",     Qty = 5,    Date = "2026/03/01" },
-        new InventoryItem { Id = "REC-1004", ReceiveNo = "VC54072439IN202603020001", Po = "PO-20260302", LineItem = "05", PartNo = "CTKAL-0201-001",  Name = "車廂總成",         Category = "車廂", Status = "待檢驗",     Qty = 10,   Date = "2026/03/02" },
-        new InventoryItem { Id = "REC-1010", ReceiveNo = "VC54072439IN202603030001", Po = "PO-20260303", LineItem = "08", PartNo = "DALT02-203-73-12", Name = "機構外殼組件",     Category = "整機", Status = "待檢驗",     Qty = 100,  Date = "2026/03/03" },
-        new InventoryItem { Id = "REC-1011", ReceiveNo = "VC54072439IN202603040001", Po = "PO-20260304", LineItem = "15", PartNo = "DALT03-150-100-10",Name = "工業電源供應器",   Category = "整機", Status = "待檢驗",     Qty = 50,   Date = "2026/03/04" },
-        new InventoryItem { Id = "REC-1012", ReceiveNo = "VC54072439IN202603050001", Po = "PO-20260305", LineItem = "04", PartNo = "DALT04-420-230-50",Name = "感測器模組",       Category = "整機", Status = "待檢驗",     Qty = 200,  Date = "2026/03/05" },
-        new InventoryItem { Id = "REC-1006", ReceiveNo = "VC54072439IN202602150001", Po = "PO-20260215", LineItem = "01", PartNo = "CTKAL-0201-002",  Name = "車廂底盤組件",     Category = "車廂", Status = "異常-待處置", Qty = 15,   Date = "2026/02/15", Reason = "規格判定：左右間隙量測為 3.5mm (>2mm)；且盤面翔曲。" },
-        new InventoryItem { Id = "REC-1007", ReceiveNo = "VC54072439IN202602200001", Po = "PO-20260220", LineItem = "12", PartNo = "DALT05-200-120-03",Name = "支架固定螺絲",     Category = "整機", Status = "異常-待處置", Qty = 1000, Date = "2026/02/20", Reason = "外觀判定：黑色螺絲未附彈簧墊片與 M8 平墊。" }
+        new InventoryItem { Id = "REC-1001", ReceiveNo = "VC54072439IN202603010001", Vendor = "10003-亞律漢", Po = "PO-20260301", LineItem = "10", PartNo = "DALT01-240-205-35", Name = "整機 (上、下座)",  Category = "整機", Status = "待檢驗",     Qty = 5,    Date = "2026/03/01", IsUrgent = true },
+        new InventoryItem { Id = "REC-1004", ReceiveNo = "VC54072439IN202603020001", Vendor = "10003-亞律漢", Po = "PO-20260302", LineItem = "05", PartNo = "CTKAL-0201-001",  Name = "車廂總成",         Category = "車廂", Status = "待檢驗",     Qty = 10,   Date = "2026/03/02" },
+        new InventoryItem { Id = "REC-1010", ReceiveNo = "VC54072439IN202603030001", Vendor = "10003-亞律漢", Po = "PO-20260303", LineItem = "08", PartNo = "DALT02-203-73-12", Name = "機構外殼組件",     Category = "整機", Status = "待檢驗",     Qty = 100,  Date = "2026/03/03" },
+        new InventoryItem { Id = "REC-1011", ReceiveNo = "VC54072439IN202603040001", Vendor = "10002-久裕",   Po = "PO-20260304", LineItem = "15", PartNo = "DALT03-150-100-10",Name = "工業電源供應器",   Category = "整機", Status = "待檢驗",     Qty = 50,   Date = "2026/03/04", IsUrgent = true },
+        new InventoryItem { Id = "REC-1012", ReceiveNo = "VC54072439IN202603050001", Vendor = "10005-明志",   Po = "PO-20260305", LineItem = "04", PartNo = "DALT04-420-230-50",Name = "感測器模組",       Category = "整機", Status = "待檢驗",     Qty = 200,  Date = "2026/03/05" },
+        new InventoryItem { Id = "REC-1006", ReceiveNo = "VC54072439IN202602150001", Vendor = "10003-亞律漢", Po = "PO-20260215", LineItem = "01", PartNo = "CTKAL-0201-002",  Name = "車廂底盤組件",     Category = "車廂", Status = "異常-待處置", Qty = 15,   Date = "2026/02/15", Reason = "規格判定：左右間隙量測為 3.5mm (>2mm)；且盤面翔曲。" },
+        new InventoryItem { Id = "REC-1007", ReceiveNo = "VC54072439IN202602200001", Vendor = "10004-協順",   Po = "PO-20260220", LineItem = "12", PartNo = "DALT05-200-120-03",Name = "支架固定螺絲",     Category = "整機", Status = "異常-待處置", Qty = 1000, Date = "2026/02/20", Reason = "外觀判定：黑色螺絲未附彈簧墊片與 M8 平墊。" },
+        new InventoryItem { Id = "REC-1013", ReceiveNo = "VC54072439IN202603060001", Vendor = "10006-巨全",   Po = "PO-20260306", LineItem = "02", PartNo = "PACK-PE-03",      Name = "防靜電袋 PE",        Category = "包裝", Status = "待檢驗",     Qty = 5000, Date = "2026/03/06", IsUrgent = true },
+        new InventoryItem { Id = "REC-1014", ReceiveNo = "VC54072439IN202603070001", Vendor = "10003-亞律漢", Po = "PO-20260307", LineItem = "01", PartNo = "CTKAL-0201-005",  Name = "車廂前檔板",       Category = "車廂", Status = "待檢驗",     Qty = 20,   Date = "2026/03/07" },
+        new InventoryItem { Id = "REC-1015", ReceiveNo = "VC54072439IN202603080001", Vendor = "10005-明志",   Po = "PO-20260308", LineItem = "05", PartNo = "SENS-002",        Name = "溫溼度感測器模組", Category = "整機", Status = "待檢驗",     Qty = 100,  Date = "2026/03/08", IsUrgent = true },
+        new InventoryItem { Id = "REC-1016", ReceiveNo = "VC54072439IN202603090001", Vendor = "10002-久裕",   Po = "PO-20260309", LineItem = "11", PartNo = "POW-1000W",       Name = "1000W 電源供應器", Category = "整機", Status = "待檢驗",     Qty = 30,   Date = "2026/03/09" }
     };
 
     private List<HistoryRecord> HistoryRecords = new()
     {
-        new HistoryRecord { Id = 1, DocNo = "VC54072439IN202603020002", Time = "2026/03/02 06:47:30", Status = "待品檢",  Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 10,   Category = "整機", IsSpecial = false },
-        new HistoryRecord { Id = 3, DocNo = "VC54072439IN202602040003", Time = "2026/02/04 06:54:56", Status = "判定拒收", Vendor = "10003-亞律漢", ItemName = "車廂側板-鋁:A6061-T6",  Qty = 50,   Category = "車廂", IsSpecial = false },
-        new HistoryRecord { Id = 5, DocNo = "VC54072439IN202602010008", Time = "2026/02/01 10:20:12", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 5000, Category = "整機", IsSpecial = true  },
-        new HistoryRecord { Id = 7, DocNo = "VC54072439IN202601120001", Time = "2026/01/12 03:13:47", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "車廂頂板-鋁:A5052-H32", Qty = 20,   Category = "車廂", IsSpecial = false }
+        new HistoryRecord { Id = 1, IqcNo = "IQC202603020001", DocNo = "VC54072439IN202603020002", Time = "2026/03/02 06:47:30", Status = "待品檢",  Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 10,   Category = "整機", IsSpecial = false, IsUrgent = true },
+        new HistoryRecord { Id = 2, IqcNo = "IQC202603010002", DocNo = "VC54072439IN202603010005", Time = "2026/03/01 14:22:10", Status = "檢驗合格", Vendor = "10004-協順", ItemName = "工業電源供應器",    Qty = 100,  Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 3, IqcNo = "IQC202602040003", DocNo = "VC54072439IN202602040003", Time = "2026/02/04 06:54:56", Status = "判定拒收", Vendor = "10003-亞律漢", ItemName = "車廂側板-鋁:A6061-T6",  Qty = 50,   Category = "車廂", IsSpecial = false, IsUrgent = true },
+        new HistoryRecord { Id = 4, IqcNo = "IQC202602030005", DocNo = "VC54072439IN202602030011", Time = "2026/02/03 09:15:33", Status = "檢驗合格", Vendor = "10002-久裕", ItemName = "素材-鋁:A5052-H32",   Qty = 200,  Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 5, IqcNo = "IQC202602010008", DocNo = "VC54072439IN202602010008", Time = "2026/02/01 10:20:12", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 5000, Category = "整機", IsSpecial = true  },
+        new HistoryRecord { Id = 6, IqcNo = "IQC202601150001", DocNo = "VC54072439IN202601150004", Time = "2026/01/15 16:30:00", Status = "檢驗中",   Vendor = "10005-明志", ItemName = "感測器模組",         Qty = 500,  Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 7, IqcNo = "IQC202601120002", DocNo = "VC54072439IN202601120001", Time = "2026/01/12 03:13:47", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "車廂頂板-鋁:A5052-H32", Qty = 20,   Category = "車廂", IsSpecial = false },
+        new HistoryRecord { Id = 8, IqcNo = "IQC202601100003", DocNo = "VC54072439IN202601100007", Time = "2026/01/10 11:22:48", Status = "判定拒收", Vendor = "10006-巨全", ItemName = "防靜電袋 PE 300×400",  Qty = 3000, Category = "包裝", IsSpecial = false },
+        new HistoryRecord { Id = 9, IqcNo = "IQC202603100001", DocNo = "VC54072439IN202603100001", Time = "2026/03/10 09:12:05", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "底座散熱鋁板",       Qty = 50,   Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 10, IqcNo = "IQC202603110002", DocNo = "VC54072439IN202603110002", Time = "2026/03/11 10:45:22", Status = "判定拒收", Vendor = "10004-協順", ItemName = "M4 不鏽鋼螺母",       Qty = 2000, Category = "整機", IsSpecial = false, IsUrgent = true },
+        new HistoryRecord { Id = 11, IqcNo = "IQC202603120001", DocNo = "VC54072439IN202603120001", Time = "2026/03/12 13:30:10", Status = "檢驗中",   Vendor = "10002-久裕", ItemName = "主控版 PCBA",         Qty = 200,  Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 12, IqcNo = "IQC202603150005", DocNo = "VC54072439IN202603150005", Time = "2026/03/15 15:20:44", Status = "檢驗合格", Vendor = "10006-巨全", ItemName = "氣泡紙 1m x 50m",     Qty = 10,   Category = "包裝", IsSpecial = true }
     };
 
     private List<SAItem> SpecialAcceptanceList = new()
@@ -977,16 +1074,37 @@
     private void SetActiveTab(string id) { ActiveTab = id; SelectedItem = null; InspJudgments.Clear(); }
     private string GetTabTitle()         => Tabs.Find(t => t.Id == ActiveTab)?.Label ?? "IQC HUB";
 
-    private void StartInspection(InventoryItem item) { SelectedItem = item; ActiveTab = "iqc_form"; InspJudgments.Clear(); }
+    private int _iqcDailyCounter = 1;
+    private string GenerateIqcNo()
+    {
+        var seq = _iqcDailyCounter.ToString("D4");
+        _iqcDailyCounter++;
+        return $"IQC{DateTime.Now:yyyyMMdd}{seq}";
+    }
+
+    private void StartInspection(InventoryItem item) 
+    { 
+        if (string.IsNullOrEmpty(item.IqcNo)) {
+            item.IqcNo = GenerateIqcNo();
+        }
+        SelectedItem = item; 
+        ActiveTab = "iqc_form"; 
+        InspJudgments.Clear(); 
+    }
 
     private void InspectFromRecord(HistoryRecord rec)
     {
+        var pmForRec = PartMasterList.FirstOrDefault(p => p.PartName == rec.ItemName);
         SelectedItem = new InventoryItem
         {
             Id = "REC-TEMP", 
+            IqcNo = rec.IqcNo,
             ReceiveNo = rec.DocNo,
+            Vendor = rec.Vendor,
             Po = rec.DocNo.Length > 12 ? rec.DocNo[^12..] : "PO-0000",
-            LineItem = "01", Name = rec.ItemName, Category = rec.Category, Qty = rec.Qty,
+            LineItem = "01", 
+            PartNo = pmForRec?.PartNo ?? "", 
+            Name = rec.ItemName, Category = rec.Category, Qty = rec.Qty,
             Status = rec.Status, IsSpecial = rec.IsSpecial
         };
 
@@ -1014,7 +1132,7 @@
                 SelectedItem.DefectQty = 2;
                 SelectedItem.ResultContent = "表面有輕微刮傷（長度約 2-3mm），雖超出一般允收標準，但經評估不影響裝配與結構。";
                 SelectedItem.SpecialReason = "因生產排程緊急，經研發確認該外觀微瑕疵不影響裝機功能，且位於內部不影響外觀，同意特採入庫。";
-                
+
                 // 模擬判定：前幾項 OK，其中一項 NG
                 var stds = GetStdNodesForItem(SelectedItem);
                 foreach(var s in stds.Take(1)) InspJudgments[$"{s.Category}|{s.Item}|{s.CheckPoint}|{s.Standard}"] = "OK";
@@ -1163,9 +1281,9 @@
         _ => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='10'/></svg>"
     });
 
-    public class TabItem       { public string Id { get; set; } = ""; public string Label { get; set; } = ""; public string Icon { get; set; } = ""; }
-    public class InventoryItem { public string Id { get; set; } = ""; public string ReceiveNo { get; set; } = ""; public string Po { get; set; } = ""; public string LineItem { get; set; } = ""; public string PartNo { get; set; } = ""; public string Name { get; set; } = ""; public string Category { get; set; } = ""; public string Status { get; set; } = ""; public int Qty { get; set; } public string Date { get; set; } = ""; public string Reason { get; set; } = ""; public string ResultContent { get; set; } = ""; public int SampleQty { get; set; } public int DefectQty { get; set; } public bool IsSpecial { get; set; } public string SpecialReason { get; set; } = ""; public Dictionary<string, string> NgDetails { get; set; } = new(); }
-    public class HistoryRecord { public int Id { get; set; } public string DocNo { get; set; } = ""; public string Time { get; set; } = ""; public string Status { get; set; } = ""; public string Vendor { get; set; } = ""; public string ItemName { get; set; } = ""; public int Qty { get; set; } public string Category { get; set; } = ""; public bool IsSpecial { get; set; } }
+    public class TabItem       { public string Id { get; set; } = ""; public string Label { get; set; } = ""; public string Icon { get; set; } = ""; public string Vendor { get; set; }=""; }
+    public class InventoryItem { public string Id { get; set; } = ""; public string IqcNo { get; set; } = ""; public string ReceiveNo { get; set; } = ""; public string Vendor { get; set; } = ""; public string Po { get; set; } = ""; public string LineItem { get; set; } = ""; public string PartNo { get; set; } = ""; public string Name { get; set; } = ""; public string Category { get; set; } = ""; public string Status { get; set; } = ""; public int Qty { get; set; } public string Date { get; set; } = ""; public string Reason { get; set; } = ""; public string ResultContent { get; set; } = ""; public int SampleQty { get; set; } public int DefectQty { get; set; } public bool IsSpecial { get; set; } public bool IsUrgent { get; set; } public string SpecialReason { get; set; } = ""; public Dictionary<string, string> NgDetails { get; set; } = new(); }
+    public class HistoryRecord { public int Id { get; set; } public string IqcNo { get; set; } = ""; public string DocNo { get; set; } = ""; public string Time { get; set; } = ""; public string Status { get; set; } = ""; public string Vendor { get; set; } = ""; public string ItemName { get; set; } = ""; public int Qty { get; set; } public string Category { get; set; } = ""; public bool IsSpecial { get; set; } public bool IsUrgent { get; set; } }
     public class SAItem        { public string Po { get; set; } = ""; public string Item { get; set; } = ""; public string Name { get; set; } = ""; public string Reason { get; set; } = ""; }
     public class Std           { public string Item { get; set; } = ""; public string Detail { get; set; } = ""; public string Standard { get; set; } = ""; }
     public class PartMasterItem { public string PartNo { get; set; } = ""; public string PartName { get; set; } = ""; public string Type { get; set; } = ""; public string SubItem { get; set; } = ""; public string InspectMethod { get; set; } = ""; public string Spec { get; set; } = ""; }
@@ -1323,30 +1441,37 @@
 
     private List<PartMasterItem> PartMasterList = new()
     {
+        // ── 整機使用類 螺絲/骨架 ──
+        new PartMasterItem { PartNo = "SCW-M8-001",        PartName = "M8 內六角螺絲",         Spec = "M8x20mm 鍍鋅",          Type = "A 類", SubItem = "螺絲",       InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "SCW-M8-002",        PartName = "M8 特殊特殊防鬆螺絲",   Spec = "M8x25mm 附彈片",        Type = "A 類", SubItem = "螺絲",       InspectMethod = "全檢"       },
+
         // ── 素材-鋁 A6061-T6 板料系列 ──
-        new PartMasterItem { PartNo = "DALT01-240-205-35", PartName = "素材-鋁:A6061-T6",      Spec = "板料:240x205x35t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
-        new PartMasterItem { PartNo = "DALT01-395-170-71", PartName = "素材-鋁:A6061-T6",      Spec = "板料:395x170x71t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
-        new PartMasterItem { PartNo = "DALT02-203-73-12",  PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:203x73x12t(mm)",   Type = "A 類", InspectMethod = "抽驗(加嚴)" },
-        new PartMasterItem { PartNo = "DALT02-320-180-20", PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:320x180x20t(mm)",  Type = "A 類", InspectMethod = "抽驗(加嚴)" },
-        new PartMasterItem { PartNo = "DALT03-150-100-10", PartName = "素材-鋁:A6061-T6",      Spec = "板料:150x100x10t(mm)",  Type = "A 類", InspectMethod = "全檢"       },
-        new PartMasterItem { PartNo = "DALT03-280-145-25", PartName = "素材-鋁:A6061-T6",      Spec = "板料:280x145x25t(mm)",  Type = "A 類", InspectMethod = "全檢"       },
-        new PartMasterItem { PartNo = "DALT04-420-230-50", PartName = "素材-鋁:A6061-T6",      Spec = "板料:420x230x50t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
-        new PartMasterItem { PartNo = "DALT04-500-310-65", PartName = "素材-鋁:A6061-T6",      Spec = "板料:500x310x65t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT01-240-205-35", PartName = "素材-鋁:A6061-T6",      Spec = "板料:240x205x35t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT01-395-170-71", PartName = "素材-鋁:A6061-T6",      Spec = "板料:395x170x71t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT02-203-73-12",  PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:203x73x12t(mm)",   Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "DALT02-320-180-20", PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:320x180x20t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "DALT03-150-100-10", PartName = "素材-鋁:A6061-T6",      Spec = "板料:150x100x10t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "DALT03-280-145-25", PartName = "素材-鋁:A6061-T6",      Spec = "板料:280x145x25t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "DALT04-420-230-50", PartName = "素材-鋁:A6061-T6",      Spec = "板料:420x230x50t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT04-500-310-65", PartName = "素材-鋁:A6061-T6",      Spec = "板料:500x310x65t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(正常)" },
+        
         // ── 素材-鋁 A5052-H32 板料系列 ──
-        new PartMasterItem { PartNo = "DALT05-200-120-03", PartName = "素材-鋁:A5052-H32",     Spec = "板料:200x120x3t(mm)",   Type = "A 類", InspectMethod = "抽驗(減量)" },
-        new PartMasterItem { PartNo = "DALT05-350-200-05", PartName = "素材-鋁:A5052-H32",     Spec = "板料:350x200x5t(mm)",   Type = "A 類", InspectMethod = "抽驗(減量)" },
-        new PartMasterItem { PartNo = "DALT06-480-300-08", PartName = "素材-鋁:A5052-H32",     Spec = "板料:480x300x8t(mm)",   Type = "A 類", InspectMethod = "免驗"       },
-        new PartMasterItem { PartNo = "DALT06-600-400-10", PartName = "素材-鋁:A5052-H32",     Spec = "板料:600x400x10t(mm)",  Type = "A 類", InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "DALT05-200-120-03", PartName = "素材-鋁:A5052-H32",     Spec = "板料:200x120x3t(mm)",   Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "DALT05-350-200-05", PartName = "素材-鋁:A5052-H32",     Spec = "板料:350x200x5t(mm)",   Type = "A 類", SubItem = "素材/板料", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "DALT06-480-300-08", PartName = "素材-鋁:A5052-H32",     Spec = "板料:480x300x8t(mm)",   Type = "A 類", SubItem = "素材/板料", InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "DALT06-600-400-10", PartName = "素材-鋁:A5052-H32",     Spec = "板料:600x400x10t(mm)",  Type = "A 類", SubItem = "素材/板料", InspectMethod = "免驗"       },
+        
         // ── 車廂類鋁型材系列 ──
-        new PartMasterItem { PartNo = "CTKAL-0201-001",    PartName = "車廂底板-鋁:A6061-T6",  Spec = "板料:600x400x15t(mm)",  Type = "B 類", InspectMethod = "全檢"       },
-        new PartMasterItem { PartNo = "CTKAL-0201-002",    PartName = "車廂側板-鋁:A6061-T6",  Spec = "板料:600x250x10t(mm)",  Type = "B 類", InspectMethod = "抽驗(加嚴)" },
-        new PartMasterItem { PartNo = "CTKAL-0202-001",    PartName = "車廂頂板-鋁:A5052-H32", Spec = "板料:600x400x5t(mm)",   Type = "B 類", InspectMethod = "抽驗(正常)" },
-        new PartMasterItem { PartNo = "CTKAL-0203-001",    PartName = "車廂前門-鋁:A6061-T6",  Spec = "板料:400x300x12t(mm)",  Type = "B 類", InspectMethod = "抽驗(加嚴)" },
-        new PartMasterItem { PartNo = "CTKAL-0204-001",    PartName = "導軌壓板-鋁:A6061-T6",  Spec = "板料:250x80x20t(mm)",   Type = "B 類", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "CTKAL-0201-001",    PartName = "車廂底板-鋁:A6061-T6",  Spec = "板料:600x400x15t(mm)",  Type = "B 類", SubItem = "車廂",      InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "CTKAL-0201-002",    PartName = "車廂側板-鋁:A6061-T6",  Spec = "板料:600x250x10t(mm)",  Type = "B 類", SubItem = "車廂",      InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "CTKAL-0202-001",    PartName = "車廂頂板-鋁:A5052-H32", Spec = "板料:600x400x5t(mm)",   Type = "B 類", SubItem = "車廂",      InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "CTKAL-0203-001",    PartName = "車廂前門-鋁:A6061-T6",  Spec = "板料:400x300x12t(mm)",  Type = "B 類", SubItem = "盤面",      InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "CTKAL-0204-001",    PartName = "導軌壓板-鋁:A6061-T6",  Spec = "板料:250x80x20t(mm)",   Type = "B 類", SubItem = "盤面",      InspectMethod = "全檢"       },
+        
         // ── 包裝材料類 ──
-        new PartMasterItem { PartNo = "PKG-0301-001",      PartName = "外箱瓦楞紙板 5層B浪",   Spec = "箱規:600x400x350(mm)",  Type = "C 類", InspectMethod = "抽驗(減量)" },
-        new PartMasterItem { PartNo = "PKG-0301-002",      PartName = "內襯 EPE 珍珠棉 30mm",  Spec = "片規:580x380x30t(mm)",  Type = "C 類", InspectMethod = "免驗"       },
-        new PartMasterItem { PartNo = "PKG-0302-001",      PartName = "防靜電袋 PE 300×400",   Spec = "袋規:300x400mm",        Type = "C 類", InspectMethod = "抽驗(減量)" },
-        new PartMasterItem { PartNo = "PKG-0303-001",      PartName = "乾燥劑袋 50g 矽膠",     Spec = "重量:50g / 單包",       Type = "C 類", InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "PKG-0301-001",      PartName = "外箱瓦楞紙板 5層B浪",   Spec = "箱規:600x400x350(mm)",  Type = "C 類", SubItem = "包裝盒",    InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "PKG-0301-002",      PartName = "內襯 EPE 珍珠棉 30mm",  Spec = "片規:580x380x30t(mm)",  Type = "C 類", SubItem = "緩衜材",    InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "PKG-0302-001",      PartName = "防靜電袋 PE 300×400",   Spec = "袋規:300x400mm",        Type = "C 類", SubItem = "包裝盒",    InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "PKG-0303-001",      PartName = "乾燥劑袋 50g 矽膠",     Spec = "重量:50g / 單包",       Type = "C 類", SubItem = "緩衜材",    InspectMethod = "免驗"       },
     };
 }
