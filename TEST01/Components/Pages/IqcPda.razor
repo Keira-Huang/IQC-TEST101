@@ -1,0 +1,259 @@
+@page "/iqc-pda"
+@layout EmptyLayout
+@using System.Collections.Generic
+@using System.Linq
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>PDA 品質檢驗</title>
+</head>
+<body>
+    <div class="pda-app">
+        @if (SelectedItem == null)
+        {
+            <div class="pda-header">
+                <div>待檢驗清單</div>
+            </div>
+            <div class="pda-list">
+                @foreach (var item in Inventory.Where(i => i.Status == "待檢驗" || i.Status == "待品檢"))
+                {
+                    <div class="pda-list-item" @onclick="() => StartInspection(item)">
+                        <div class="pda-list-flex">
+                            <span class="pda-list-po">@item.Po</span>
+                            <span class="pda-list-date">@item.Date</span>
+                        </div>
+                        <div class="pda-list-name">#@item.PartNo @item.Name</div>
+                        <div class="pda-list-qty">數量: @item.Qty</div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="pda-header">
+                <button class="btn-back" @onclick="() => SelectedItem = null">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="pda-title">檢驗作業</div>
+                <div style="width:24px;"></div>
+            </div>
+
+            <div class="pda-body">
+                @{
+                    var partMaster = FindPartMaster(SelectedItem);
+                    var inspMethod = partMaster?.InspectMethod ?? "抽驗(正常)";
+                    var formStds   = GetStdNodesForItem(SelectedItem);
+                }
+
+                <div class="pda-card pda-info-card">
+                    <div class="pda-info-row">
+                        <span class="pda-label">收貨單號</span>
+                        <span class="pda-val">@SelectedItem.ReceiveNo</span>
+                    </div>
+                    <div class="pda-info-row">
+                        <span class="pda-label">料號</span>
+                        <span class="pda-val">@SelectedItem.PartNo</span>
+                    </div>
+                    <div class="pda-info-row">
+                        <span class="pda-label">品名</span>
+                        <span class="pda-val">@(partMaster?.PartName ?? SelectedItem.Name)</span>
+                    </div>
+                    <div class="pda-info-row">
+                        <span class="pda-label">檢驗標準</span>
+                        <span class="pda-val pda-badge">@inspMethod</span>
+                    </div>
+                </div>
+
+                <div class="pda-section-title">檢驗項目 (@formStds.Count 項)</div>
+
+                <div class="pda-std-list">
+                    @foreach (var node in formStds)
+                    {
+                        var jkey  = GetStdKey(node);
+                        var jval  = InspJudgments.GetValueOrDefault(jkey, "");
+                        var isOk = jval == "OK";
+                        var isNg = jval == "NG";
+
+                        <div class="pda-card pda-std-card">
+                            <div class="pda-std-header">
+                                <span class="pda-std-area">@node.InspArea</span>
+                                <span class="pda-std-point">@node.CheckPoint</span>
+                            </div>
+                            <div class="pda-std-req">@node.Standard</div>
+                            
+                            @if (!string.IsNullOrEmpty(node.UpperLimit) || !string.IsNullOrEmpty(node.LowerLimit))
+                            {
+                                <div class="pda-std-limits">
+                                    @if (!string.IsNullOrEmpty(node.UpperLimit)) { <div>上限: @node.UpperLimit</div> }
+                                    @if (!string.IsNullOrEmpty(node.LowerLimit)) { <div>下限: @node.LowerLimit</div> }
+                                </div>
+                            }
+
+                            <div class="pda-judge-btns">
+                                <button class="pda-btn pda-btn-ok @(isOk ? "active" : "")" @onclick="() => JudgeOk(jkey)">OK</button>
+                                <button class="pda-btn pda-btn-ng @(isNg ? "active" : "")" @onclick="() => JudgeNg(jkey)">NG</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="pda-section-title">檢驗統計</div>
+                <div class="pda-card pda-stats-card">
+                    <div class="pda-input-group">
+                        <label>抽樣數量</label>
+                        <input type="number" class="pda-input" @bind="SelectedItem.SampleQty" />
+                    </div>
+                    <div class="pda-input-group">
+                        <label>不良數量</label>
+                        <input type="number" class="pda-input pda-input-red" @bind="SelectedItem.DefectQty" />
+                    </div>
+                </div>
+
+                @{
+                    var currentNgKeys = InspJudgments.Where(kv => kv.Value == "NG").Select(kv => kv.Key).ToHashSet();
+                    var ngItems = formStds.Where(s => currentNgKeys.Contains(GetStdKey(s))).ToList();
+                }
+
+                @if (ngItems.Any())
+                {
+                    <div class="pda-section-title red">異常發現 (共 @ngItems.Count 項)</div>
+                    <div class="pda-card pda-ng-card">
+                        @foreach (var ni in ngItems)
+                        {
+                            var jkey = GetStdKey(ni);
+                            if (!SelectedItem.NgDetails.ContainsKey(jkey)) SelectedItem.NgDetails[jkey] = "";
+                            
+                            <div class="pda-ng-item">
+                                <label>@ni.CheckPoint</label>
+                                <textarea class="pda-textarea" @bind="SelectedItem.NgDetails[jkey]" placeholder="描述缺陷..."></textarea>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div style="height: 100px;"></div> @* Spacer for bottom actions *@
+
+                <div class="pda-bottom-actions">
+                    <button class="pda-action-btn pda-action-pass" @onclick="SubmitPass">PASS</button>
+                    <button class="pda-action-btn pda-action-reject" @onclick="SubmitReject">REJECT</button>
+                </div>
+            </div>
+        }
+    </div>
+</body>
+</html>
+
+@code {
+    private InventoryItem? SelectedItem = null;
+    private Dictionary<string, string> InspJudgments = new();
+
+    // Mock Data Models
+    public class InventoryItem
+    {
+        public string Id { get; set; } = "";
+        public string ReceiveNo { get; set; } = "";
+        public string Po { get; set; } = "";
+        public string LineItem { get; set; } = "";
+        public string PartNo { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Status { get; set; } = "";
+        public int Qty { get; set; }
+        public string Date { get; set; } = "";
+        public string Reason { get; set; } = "";
+        public bool IsSpecial { get; set; } = false;
+        public string SpecialReason { get; set; } = "";
+        public int SampleQty { get; set; }
+        public int DefectQty { get; set; }
+        public string ResultContent { get; set; } = "";
+        public Dictionary<string, string> NgDetails { get; set; } = new();
+    }
+
+    public class PartMasterItem
+    {
+        public string PartNo { get; set; } = "";
+        public string PartName { get; set; } = "";
+        public string Spec { get; set; } = "";
+        public string Type { get; set; } = "";
+        public string SubItem { get; set; } = "";
+        public string InspectMethod { get; set; } = "抽驗(正常)";
+    }
+
+    public class StdNode
+    {
+        public string Category { get; set; } = "";
+        public string Item { get; set; } = "";
+        public string InspArea { get; set; } = "";
+        public string CheckPoint { get; set; } = "";
+        public string Standard { get; set; } = "";
+        public string UpperLimit { get; set; } = "";
+        public string LowerLimit { get; set; } = "";
+        public bool ApplyFull { get; set; }
+        public bool ApplySampleReduced { get; set; }
+        public bool ApplySample { get; set; }
+        public bool ApplySampleStrict { get; set; }
+        public bool ApplyExempt { get; set; }
+    }
+
+    private List<InventoryItem> Inventory = new()
+    {
+        new InventoryItem { Id = "REC-1001", ReceiveNo = "VC54072439IN202603010001", Po = "PO-20260301", LineItem = "10", PartNo = "DALT01-240-205-35", Name = "整機 (上、下座)",  Category = "整機", Status = "待檢驗",     Qty = 5,    Date = "2026/03/01" },
+        new InventoryItem { Id = "REC-1004", ReceiveNo = "VC54072439IN202603020001", Po = "PO-20260302", LineItem = "05", PartNo = "CTKAL-0201-001",  Name = "車廂總成",         Category = "車廂", Status = "待檢驗",     Qty = 10,   Date = "2026/03/02" }
+    };
+
+    private List<PartMasterItem> PartMasterList = new()
+    {
+        new PartMasterItem { PartNo = "DALT01-240-205-35", PartName = "整機 (上、下座)", Spec = "標準規格", Type = "A 類", InspectMethod = "抽驗(正常)" }
+    };
+
+    private List<StdNode> StdNodes = new()
+    {
+        new StdNode { Category = "整機", Item = "外觀", InspArea = "外觀", CheckPoint = "鎖緊狀況", Standard = "有無確實鎖緊", ApplySample = true },
+        new StdNode { Category = "整機", Item = "外觀", InspArea = "規格", CheckPoint = "尺寸", Standard = "符合尺寸規格要求 (±0.1mm)", UpperLimit = "0.1", LowerLimit = "-0.1", ApplySample = true }
+    };
+
+    private PartMasterItem? FindPartMaster(InventoryItem? item) => item == null ? null : PartMasterList.FirstOrDefault(p => p.PartNo == item.PartNo);
+
+    private List<StdNode> GetStdNodesForItem(InventoryItem item)
+    {
+        var category = item.Category;
+        return StdNodes.Where(n => n.Category == category && (n.ApplyFull || n.ApplySample || n.ApplySampleStrict || n.ApplySampleReduced)).ToList();
+    }
+
+    private string GetStdKey(StdNode node) => $"{node.Category}_{node.Item}_{node.CheckPoint}";
+
+    private void StartInspection(InventoryItem item)
+    {
+        SelectedItem = item;
+        InspJudgments.Clear();
+    }
+
+    private void JudgeOk(string key) { InspJudgments[key] = "OK"; }
+    private void JudgeNg(string key) { InspJudgments[key] = "NG"; }
+
+    private async Task SubmitPass()
+    {
+        if (SelectedItem != null)
+        {
+            SelectedItem.Status = "檢驗合格";
+            await JS.InvokeVoidAsync("alert", "已判定 PASS");
+            SelectedItem = null;
+        }
+    }
+
+    private async Task SubmitReject()
+    {
+        if (SelectedItem != null)
+        {
+            SelectedItem.Status = "判定拒收";
+            await JS.InvokeVoidAsync("alert", "已判定 REJECT");
+            SelectedItem = null;
+        }
+    }
+}

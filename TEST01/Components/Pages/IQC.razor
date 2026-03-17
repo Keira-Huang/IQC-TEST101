@@ -1,0 +1,1352 @@
+@page "/iqc"
+@using System.Collections.Generic
+@using System.Linq
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+@implements IDisposable
+@inject IJSRuntime JS
+
+<PageTitle>IQC HUB — Quality Intelligence Hub</PageTitle>
+
+<div class="iqc-page">
+
+    <!-- ── 主要內容 ── -->
+    <div class="iqc-body">
+
+
+        @if (ActiveTab == "dashboard")
+        {
+            <div class="iqc-animate">
+                <div class="stat-grid">
+                    <div class="stat-card stat-blue">
+                        <p class="stat-label">待檢項目</p>
+                        <h3 class="stat-value">@Inventory.Count(i => i.Status == "待檢驗")</h3>
+                    </div>
+                    <div class="stat-card stat-orange">
+                        <p class="stat-label">特採審核</p>
+                        <h3 class="stat-value">@SpecialAcceptanceList.Count</h3>
+                    </div>
+                    <div class="stat-card stat-red">
+                        <p class="stat-label">異常處置</p>
+                        <h3 class="stat-value">@Inventory.Count(i => i.Status.Contains("異常"))</h3>
+                    </div>
+                    <div class="stat-card stat-green">
+                        <p class="stat-label">今日合格</p>
+                        <h3 class="stat-value">45</h3>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header-bar">IQC 待檢驗看板</div>
+                    <table class="iqc-table">
+                        <thead>
+                            <tr>
+                                <th>收貨單號</th>
+                                <th>PO - 項次</th>
+                                <th>類別</th>
+                                <th>料號</th>
+                                <th>料件名稱</th>
+                                <th>檢驗標準</th>
+                                <th>數量</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Inventory.Where(i => i.Status == "待檢驗"))
+                            {
+                                <tr class="hoverable">
+                                    <td class="td-time">@item.ReceiveNo</td>
+                                    <td class="td-po">@item.Po #@item.LineItem</td>
+                                    <td><span class="tag-gray">@item.Category</span></td>
+                                    <td>
+                                        <div class="item-po">@item.PartNo</div>
+                                    </td>
+                                    <td>
+                                        @{ var pm = PartMasterList.FirstOrDefault(p => p.PartNo == item.PartNo); }
+                                        <div class="td-name">@(pm?.PartName ?? item.Name)</div>
+                                    </td>
+                                    <td>
+                                        @{ var method = pm?.InspectMethod ?? "抽驗(正常)"; }
+                                        <span class="insp-method-badge insp-@(GetInspMethodClass(method))">@method</span>
+                                    </td>
+                                    <td class="td-bold">@item.Qty</td>
+                                    <td>
+                                        <button @onclick="() => StartInspection(item)" class="btn-blue-sm">開始檢驗</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "records")
+        {
+            <div class="iqc-animate page-section">
+                <div class="card">
+                    <h3 class="section-title">品質紀錄檢索系統</h3>
+                    <div class="filter-grid">
+                        <div class="filter-col span-3">
+                            <label class="field-label">紀錄時間範圍</label>
+                            <div class="date-range">
+                                <div class="date-placeholder">年/月/日
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                                </div>
+                                <span class="date-sep">~</span>
+                                <div class="date-placeholder">年/月/日
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="filter-col span-3">
+                            <label class="field-label">判定狀態</label>
+                            <select @bind="StatusFilter" class="field-select">
+                                <option>全部</option><option>待品檢</option><option>檢驗中</option>
+                                <option>檢驗合格</option><option>判定拒收</option>
+                            </select>
+                        </div>
+                        <div class="filter-col span-4">
+                            <label class="field-label">快速關鍵字檢索</label>
+                            <input type="text" class="field-input" placeholder="進貨單、品名或供應商..." />
+                        </div>
+                        <div class="filter-col span-2">
+                            <label class="field-label">&nbsp;</label>
+                            <button class="btn-search">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                                搜尋
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card card-overflow">
+                    <table class="iqc-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center">序號</th>
+                                <th>收貨單號</th>
+                                <th>料件名稱</th>
+                                <th>紀錄時間 ▼</th>
+                                <th>檢驗標準</th>
+                                <th>判定狀態 (QA)</th>
+                                <th class="text-center">特採</th>
+                                <th class="text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rec in HistoryRecords.Where(r => StatusFilter == "全部" || r.Status == StatusFilter))
+                            {
+                                <tr class="hoverable">
+                                    <td class="text-center td-gray">@rec.Id</td>
+                                    <td class="td-po">@rec.DocNo</td>
+                                    <td class="td-name">@rec.ItemName</td>
+                                    <td class="td-time">@rec.Time</td>
+                                    <td>
+                                        @{ 
+                                            // 根據記錄中對應的料號找出主檔設定的檢驗標準
+                                            var pmForRec = PartMasterList.FirstOrDefault(p => p.PartName == rec.ItemName);
+                                            var recMethod = pmForRec?.InspectMethod ?? "抽驗(正常)";
+                                        }
+                                        <span class="insp-method-badge insp-@(GetInspMethodClass(recMethod))">@recMethod</span>
+                                    </td>
+                                    <td><span class="status-badge @GetStatusClass(rec.Status)">@rec.Status</span></td>
+                                    <td class="text-center">
+                                        @if (rec.IsSpecial) { <span class="badge-special">是</span> }
+                                        else { <span class="badge-no">否</span> }
+                                    </td>
+                                    <td class="text-center">
+                                        <button @onclick="() => InspectFromRecord(rec)" class="btn-dark-sm">確認</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "iqc_form")
+        {
+            <div class="iqc-animate page-section">
+                <div class="card">
+                    <div class="form-header">
+                        <div class="form-header-left">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="m9 12 2 2 4-4" /></svg>
+                            <span>AQCT110 品質檢驗錄入</span>
+                        </div>
+                    </div>
+                    @if (SelectedItem != null)
+                    {
+                        <div class="form-body">
+                            @{
+                                var partMaster = FindPartMaster(SelectedItem);
+                                var inspMethod = partMaster?.InspectMethod ?? "抽驗(正常)";
+                                var formStds   = GetStdNodesForItem(SelectedItem);
+                            }
+                            @* ── 基本資訊列 ── *@
+                            <div class="info-panel" style="grid-template-columns: 1fr 1.4fr 1fr 1.2fr 1.2fr 0.6fr 1fr 1fr;">
+                                <div><label class="field-label">檢驗單號</label><p class="info-val blue">-</p></div>
+                                <div><label class="field-label">收貨單號</label><p class="info-val mono">@SelectedItem.ReceiveNo</p></div>
+                                <div><label class="field-label">來源 PO</label><p class="info-val mono">#@SelectedItem.Po</p></div>
+                                <div><label class="field-label">料號</label><p class="info-val mono">#@SelectedItem.PartNo</p></div>
+                                <div><label class="field-label">品名規格</label><p class="info-val">@(partMaster?.PartName ?? SelectedItem.Name)</p></div>
+                                <div><label class="field-label">類別</label><span class="tag-blue">@SelectedItem.Category</span></div>
+                                <div><label class="field-label">料件規格</label><p class="info-val">@(partMaster?.Spec ?? "-")</p></div>
+                                <div>
+                                    <label class="field-label">檢驗標準</label>
+                                    <span class="insp-method-badge insp-@(GetInspMethodClass(inspMethod))">@inspMethod</span>
+                                </div>
+                            </div>
+
+                            @* ── 品質檢查標準表 ── *@
+                            <div>
+                                <h4 class="form-section-title">品質檢查標準表
+                                    <span class="std-count-badge" style="margin-left:10px;">@formStds.Count 項</span>
+                                </h4>
+                                <div class="card card-overflow">
+                                    <table class="iqc-table std-table">
+                                        <thead>
+                                            <tr>
+                                                <th>檢查區域</th>
+                                                <th>檢查項目</th>
+                                                <th>檢驗標準與要求</th>
+                                                <th class="text-center std-th-limit">上限値</th>
+                                                <th class="text-center std-th-limit">下限値</th>
+                                                <th class="text-center">判定</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (!formStds.Any())
+                                            {
+                                                <tr><td colspan="6" style="text-align:center;padding:40px;color:#9ca3af;font-style:italic;">此類別無對應檢驗標準（檢驗方式：@inspMethod）</td></tr>
+                                            }
+                                            @foreach (var node in formStds)
+                                            {
+                                                var jkey  = GetStdKey(node);
+                                                var jval  = InspJudgments.GetValueOrDefault(jkey, "");
+                                                var okCls = jval == "OK" ? "judge-ok judge-active-ok" : "judge-ok";
+                                                var ngCls = jval == "NG" ? "judge-ng judge-active-ng" : "judge-ng";
+                                                <tr class="hoverable">
+                                                    <td><span class="tag-blue">@node.InspArea</span></td>
+                                                    <td class="td-bold">@node.CheckPoint</td>
+                                                    <td class="td-gray">@node.Standard</td>
+                                                    <td class="text-center">
+                                                        @if (!string.IsNullOrEmpty(node.UpperLimit))
+                                                        { <input class="limit-input" value="@node.UpperLimit" readonly /> }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (!string.IsNullOrEmpty(node.LowerLimit))
+                                                        { <input class="limit-input" value="@node.LowerLimit" readonly /> }
+                                                    </td>
+                                                    <td>
+                                                        <div class="judge-btns">
+                                                            <button class="@okCls" @onclick="() => JudgeOk(jkey)">OK</button>
+                                                            <button class="@ngCls" @onclick="() => JudgeNg(jkey)">NG</button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="stats-notes-grid">
+                                <div class="stat-inputs">
+                                    <h4 class="form-section-title">檢驗統計</h4>
+                                    <div class="stat-inputs-grid">
+                                        <div><label class="field-label">抽樣數量</label><input type="number" class="field-input" placeholder="0" @bind="SelectedItem.SampleQty" readonly="@(SelectedItem.Status != "待檢驗" && SelectedItem.Status != "待品檢")" /></div>
+                                        <div><label class="field-label">不良數量</label><input type="number" class="field-input field-input-red" placeholder="0" @bind="SelectedItem.DefectQty" readonly="@(SelectedItem.Status != "待檢驗" && SelectedItem.Status != "待品檢")" /></div>
+                                    </div>
+                                </div>
+                                <div style="flex: 1.2;">
+                                    @{
+                                        var isReadOnly = SelectedItem.Status != "待檢驗" && SelectedItem.Status != "待品檢";
+                                        // 取得所有目前的 NG Key
+                                        var currentNgKeys = InspJudgments.Where(kv => kv.Value == "NG").Select(kv => kv.Key).ToHashSet();
+                                        var ngItems = formStds.Where(s => currentNgKeys.Contains(GetStdKey(s))).ToList();
+                                    }
+                                    <h4 class="form-section-title red">
+                                        缺陷描述與發現記錄
+                                        @if(ngItems.Any()) { <span class="std-count-badge" style="background:#fee2e2;color:#ef4444;margin-left:8px;">@ngItems.Count 項異常</span> }
+                                    </h4>
+
+                                    @if (!ngItems.Any())
+                                    {
+                                        <textarea class="field-textarea" 
+                                                  placeholder="請詳細錄入檢驗發現之異常點..." 
+                                                  @bind="SelectedItem.ResultContent" 
+                                                  readonly="@isReadOnly"></textarea>
+                                    }
+                                    else
+                                    {
+                                        <div class="ng-details-list">
+                                            @foreach (var ni in ngItems)
+                                            {
+                                                var jkey = GetStdKey(ni);
+                                                if (!SelectedItem.NgDetails.ContainsKey(jkey)) SelectedItem.NgDetails[jkey] = "";
+                                                
+                                                <div class="ng-detail-row">
+                                                    <div class="ng-detail-label">
+                                                        <span class="ng-dot"></span>
+                                                        @ni.CheckPoint
+                                                    </div>
+                                                    <textarea class="field-textarea ng-textarea" 
+                                                              @bind="SelectedItem.NgDetails[jkey]" 
+                                                              readonly="@isReadOnly"
+                                                              placeholder="請描述 [@ni.CheckPoint] 的缺陷狀況..."></textarea>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                @if (SelectedItem.IsSpecial)
+                                {
+                                    <div style="grid-column: span 2; margin-top: 10px;">
+                                        <h4 class="form-section-title" style="color: #2563eb; border-bottom-color: #2563eb;">特採審核原因 / 處置說明</h4>
+                                        <textarea class="field-textarea" style="border-color: #bfdbfe; background: #f0f7ff; height: 80px;" @bind="SelectedItem.SpecialReason" readonly="@(SelectedItem.Status != "待檢驗" && SelectedItem.Status != "待品檢")"></textarea>
+                                    </div>
+                                }
+                            </div>
+                            @if (SelectedItem.Status == "待檢驗" || SelectedItem.Status == "待品檢")
+                            {
+                                <div class="form-actions">
+                                    <button class="btn-pass">判定合格允收 (PASS)</button>
+                                    <button class="btn-reject">判定拒收 (REJECT)</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="final-result-box @(SelectedItem.Status == "檢驗合格" ? "result-pass" : "result-reject")">
+                                    <div class="result-title">
+                                        檢驗判定結果：@SelectedItem.Status.ToUpper()
+                                        @if (SelectedItem.IsSpecial)
+                                        {
+                                            <span style="color: #2563eb; font-weight: 900; margin-left: 10px;">(特採)</span>
+                                        }
+                                    </div>
+                                    <div class="result-meta">
+                                        <div>判定人員：QA-01 | 判定時間：@DateTime.Now.ToString("yyyy/MM/dd HH:mm")</div>
+                                        @if (SelectedItem.IsSpecial)
+                                        {
+                                            <div style="margin-top: 5px; color: #1e40af; font-weight: 700;">
+                                                核准人員：MGR-05 (廖主管) | 核准時間：@DateTime.Now.ToString("yyyy/MM/dd") 14:20:15
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /></svg>
+                            <p>請由看板選擇品項以錄入數據</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "special_acceptance")
+        {
+            <div class="iqc-animate">
+                <div class="alert-banner alert-orange">
+                    <div>
+                        <h3 class="alert-title orange">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>
+                            Special Acceptance Console
+                        </h3>
+                        <p class="alert-sub">判定拒收項目之特採審核與入庫流程</p>
+                    </div>
+                </div>
+                <div class="card-grid-3">
+                    @foreach (var sa in SpecialAcceptanceList)
+                    {
+                        <div class="sa-card">
+                            <div class="sa-card-deco"></div>
+                            <div class="sa-card-top">
+                                <span class="tag-orange">待審核項目</span>
+                                <span class="td-time">2026/02/25</span>
+                            </div>
+                            <h4 class="sa-card-title">@sa.Po<br /><span class="blue">ITEM #@sa.Item</span></h4>
+                            <p class="sa-card-name">@sa.Name</p>
+                            <div class="reason-box orange-border">
+                                <strong class="reason-label">拒收原因描述：</strong>@sa.Reason
+                            </div>
+                            <div class="card-actions">
+                                <button class="btn-dark-full">不予特採</button>
+                                <button class="btn-blue-full">特採入庫
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "anomaly")
+        {
+            <div class="iqc-animate">
+                <div class="alert-banner alert-red">
+                    <div>
+                        <h3 class="alert-title red">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                            Anomaly Management Center
+                        </h3>
+                        <p class="alert-sub red-sub">判定拒收品項追蹤處置作業</p>
+                    </div>
+                    <button class="btn-outline-red">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+                        批次列印通知
+                    </button>
+                </div>
+                <div class="card-grid-3">
+                    @foreach (var item in Inventory.Where(i => i.Status.Contains("異常")))
+                    {
+                        <div class="sa-card anomaly-card">
+                            <div class="sa-card-deco red-deco"></div>
+                            <div class="sa-card-top">
+                                <span class="tag-red">待退處置</span>
+                                <span class="td-time">@item.Date</span>
+                            </div>
+                            <h4 class="sa-card-title">@item.Po<br /><span class="blue">ITEM #@item.LineItem</span></h4>
+                            <p class="sa-card-name">@item.Name</p>
+                            <div class="reason-box red-border">
+                                <strong class="reason-label red-label">判定異常原由：</strong>@item.Reason
+                            </div>
+                            <div class="card-actions">
+                                <button class="btn-dark-full">執行退料</button>
+                                <button class="btn-outline-blue">申請特採</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "new_part")
+        {
+            <div class="iqc-animate page-section">
+                <div class="master-detail-container">
+                    @* 新增一個容器來包覆左右兩欄 *@
+
+                    @* --- 左側：新增/編輯表單 --- *@
+                    <div class="card form-panel">
+                        <div class="dark-header">
+                            <div class="dark-header-left">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                <div>
+                                    <h3 class="dark-header-title">品質主檔維護</h3>
+                                    <p class="dark-header-sub">MASTER DATA CONFIGURATION</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-body">
+                            <div class="newpart-form-stack">
+                                <div class="flex-field">
+                                    <label class="field-label">料號 (Part Number)</label>
+                                    <input class="field-input" placeholder="請輸入料號..." @bind="PartNumber" @bind:event="oninput" @onkeydown="HandleKeyDown" />
+                                </div>
+
+                                <div class="flex-field">
+                                    <label class="field-label">名稱 (Part Name)</label>
+                                    <input class="field-input readonly-field" placeholder="依據料號從ERP帶出..." value="@PartName" readonly />
+                                </div>
+
+                                <div class="flex-field">
+                                    <label class="field-label">單位</label>
+                                    <input class="field-input readonly-field" placeholder="依據料號從ERP帶出..." value="@PartSpec" readonly />
+                                
+                                </div>
+
+                                <div class="flex-field">
+                                    <label class="field-label">TYPE</label>
+                                    <select class="field-select" @bind="PartType">
+                                        <option value="A - 整機使用類">A - 整機使用類</option>
+                                        <option value="B - 車廂類">B - 車廂類</option>
+                                        <option value="C - 包裝材料">C - 包裝材料</option>
+                                    </select>
+                                </div>
+
+                                <div class="flex-field">
+                                    <label class="field-label">SUB-TYPE</label>
+                                    <select class="field-select" @bind="PartSubItem">
+                                        <option value="">-- 請選擇 --</option>
+                                        @foreach (var sub in GetAvailableSubItems())
+                                        {
+                                            <option value="@sub">@sub</option>
+                                        }
+                                    </select>
+                                </div>
+                                                               
+
+                                <div class="flex-field">
+                                    <label class="field-label" style="margin-bottom: 10px; display: block;">檢驗標準設定</label>
+                                    <div class="inspection-button-group">
+                                        <label class="method-option">
+                                            <input type="radio" name="inspect" value="None" @onchange='() => PartInspectMethod = "None"' checked='@(PartInspectMethod == "None")' />
+                                            <span>免驗</span>
+                                        </label>
+                                        <label class="method-option">
+                                            <input type="radio" name="inspect" value="Reduced" @onchange='() => PartInspectMethod = "Reduced"' checked='@(PartInspectMethod == "Reduced")' />
+                                            <span>抽驗(減量)</span>
+                                        </label>
+                                        <label class="method-option">
+                                            <input type="radio" name="inspect" value="Normal" @onchange='() => PartInspectMethod = "Normal"' checked='@(PartInspectMethod == "Normal")' />
+                                            <span>抽驗(正常)</span>
+                                        </label>
+                                        <label class="method-option">
+                                            <input type="radio" name="inspect" value="Tightened" @onchange='() => PartInspectMethod = "Tightened"' checked='@(PartInspectMethod == "Tightened")' />
+                                            <span>抽驗(加嚴)</span>
+                                        </label>
+                                        <label class="method-option">
+                                            <input type="radio" name="inspect" value="Full" @onchange='() => PartInspectMethod = "Full"' checked='@(PartInspectMethod == "Full")' />
+                                            <span>全檢</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @* 按鈕區：新增了查詢與清除 *@
+                            <div class="form-actions-row">
+                                <button class="btn-action save" @onclick="SavePart">儲存</button>
+                                <button class="btn-action search" @onclick="SearchPart">查詢</button>
+                                <button class="btn-action clear" @onclick="ClearForm">清除</button>
+                                <button class="btn-action delete" @onclick="DeletePart">刪除</button>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    @* --- 右側：料號查詢清單 --- *@
+                    <div class="card list-panel">
+                        <div class="list-header">
+                            <span class="list-title">現有料號清單</span>
+                            <span class="badge">Total: @PartMasterList.Count</span>
+                        </div>
+                        <div class="table-wrapper part-table-wrapper">
+                            <table class="iqc-table">
+                                <thead>
+                                    <tr>
+                                        <th>序號</th>
+                                        <th>料號</th>
+                                        <th>料件名稱</th>
+                                        <th>料件規格</th>
+                                        <th>Type</th>
+                                        <th>檢驗標準</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var p in PagedPartList)
+                                    {
+                                        var rowIdx = (PartCurrentPage - 1) * PartPageSize + PagedPartList.IndexOf(p) + 1;
+                                        var isHighlighted = p.PartNo == HighlightPartNo;
+                                        <tr class="hoverable @(isHighlighted ? "row-highlight-orange" : "")" 
+                                            @ondblclick="() => { EditPartMaster(p); HighlightPartNo = p.PartNo; }" 
+                                            style="cursor: pointer;">
+                                            <td class="text-center td-gray">@rowIdx.ToString("D4")</td>
+                                            <td class="td-po">@p.PartNo</td>
+                                            <td class="td-name">@p.PartName</td>
+                                            <td class="td-gray">@p.Spec</td>
+                                            <td><span class="tag-gray">@p.Type</span></td>
+                                            <td>@p.InspectMethod</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        @* 分頁列 *@
+                        <div class="part-pagination">
+                            <span class="pg-info">
+                                共 <strong>@PartMasterList.Count</strong> 筆，第 <strong>@PartCurrentPage</strong> / <strong>@PartTotalPages</strong> 頁，每頁 <strong>@PartPageSize</strong> 筆
+                            </span>
+                            <div class="pg-btns">
+                                <button class="pg-btn" disabled="@(PartCurrentPage <= 1)" @onclick="() => PartCurrentPage--">《</button>
+                                @for (int pg = 1; pg <= PartTotalPages; pg++)
+                                {
+                                    var curPg = pg;
+                                    <button class="pg-btn @(PartCurrentPage == curPg ? "pg-active" : "")" @onclick="() => PartCurrentPage = curPg">
+                                        @curPg
+                                    </button>
+                                }
+                                <button class="pg-btn" disabled="@(PartCurrentPage >= PartTotalPages)" @onclick="() => PartCurrentPage++">》</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        }
+        else if (ActiveTab == "std_config")
+        {
+            <div class="iqc-animate page-section">
+
+               <div class="std-config-layout">
+
+                    <div class="card std-tree-panel">
+                        <div class="std-tree-header">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            檢驗層級及項目內容
+                        </div>
+                        <div class="std-tree-body">
+                            @foreach (var cat in StdNodes.Select(x => x.Category).Distinct())
+                            {
+                                <div class="std-cat-node @(StdExpandedCats.Contains(cat) ? "std-cat-open" : "")" @onclick="() => ToggleStdCat(cat)">
+                                    <span class="std-arrow">@(StdExpandedCats.Contains(cat) ? "▾" : "▸")</span>
+                                    <span>@cat</span>
+                                </div>
+                                @if (StdExpandedCats.Contains(cat))
+                                {
+                                    @foreach (var grp in StdNodes.Where(x => x.Category == cat).Select(x => x.Item).Distinct())
+                                    {
+                                        <div class="std-item-node @(StdSelCat == cat && StdSelItem == grp ? "std-item-active" : "")" @onclick="() => SelectStdItem(cat, grp)">
+                                            <span class="std-item-dot"></span>
+                                            @grp
+                                        </div>
+                                    }
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="card std-content-panel">
+                        <div class="std-content-header">
+                            <div class="std-breadcrumb-row">
+                                <span class="std-breadcrumb-cat">@StdSelCat</span>
+                                <span class="std-breadcrumb-sep">›</span>
+                                <span class="std-breadcrumb-item">@StdSelItem</span>
+                                <span class="std-count-badge">@StdNodes.Count(x => x.Category == StdSelCat && x.Item == StdSelItem) 項標準</span>
+                            </div>
+                            <div class="std-action-buttons">
+                                @if (!IsStdEditing)
+                                {
+                                    <button class="btn-std-action add" @onclick="PrepareAddStdNode">新增檢驗項目</button>
+                                    <button class="btn-std-action edit" @onclick="EnterStdEditMode">修改</button>
+                                }
+                                else
+                                {
+                                    <button class="btn-std-action save" @onclick="SaveStdChanges">儲存全部</button>
+                                    <button class="btn-std-action cancel" @onclick="() => IsStdEditing = false">取消</button>
+                                }
+                            </div>
+                        </div>
+                        <div class="card-overflow">
+                            <table class="iqc-table">
+                                <thead>
+                                    <tr>
+                                        <th>檢查項目</th>
+                                        <th>子項目</th>
+                                        <th>檢驗標準與要求</th>
+                                        <th class="text-center std-th-limit">上限值</th>
+                                        <th class="text-center std-th-limit">下限值</th>
+                                        <th class="text-center std-th-chk"><span class="std-legend-chip chip-full">全檢</span></th>
+                                        <th class="text-center std-th-chk"><span class="std-legend-chip chip-reduced">抽驗(減量)</span></th>
+                                        <th class="text-center std-th-chk"><span class="std-legend-chip chip-sample">抽驗(正常)</span></th>
+                                        <th class="text-center std-th-chk"><span class="std-legend-chip chip-strict">抽驗(加嚴)</span></th>
+                                        <th class="text-center std-th-chk"><span class="std-legend-chip chip-exempt">免驗</span></th>
+                                        @if (IsStdEditing)
+                                        {
+                                            <th class="text-center" style="width: 50px;">操作</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{
+                                        var selStds = StdNodes.Where(x => x.Category == StdSelCat && x.Item == StdSelItem).ToList();
+                                    }
+                                    @if (!selStds.Any())
+                                    {
+                                        <tr><td colspan="8" style="text-align:center;padding:40px;color:#9ca3af;font-style:italic;">← 請從左側選擇品項</td></tr>
+                                    }
+                                     @foreach (var node in selStds)
+                                    {
+                                        <tr class="hoverable">
+                                            <td>
+                                                @if (IsStdEditing)
+                                                {
+                                                    <input class="std-text-input tag-blue-input" @bind="node.InspArea" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="tag-blue">@node.InspArea</span>
+                                                }
+                                            </td>
+                                            <td class="td-bold">
+                                                @if (IsStdEditing)
+                                                {
+                                                    <input class="std-text-input bold-input" @bind="node.CheckPoint" />
+                                                }
+                                                else
+                                                {
+                                                    @node.CheckPoint
+                                                }
+                                            </td>
+                                            <td class="td-gray">
+                                                @if (IsStdEditing)
+                                                {
+                                                    <input class="std-text-input gray-input" @bind="node.Standard" />
+                                                }
+                                                else
+                                                {
+                                                    @node.Standard
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                @if (IsStdEditing || !string.IsNullOrEmpty(node.UpperLimit))
+                                                {
+                                                    <input class="limit-input" @bind="node.UpperLimit" readonly="@(!IsStdEditing)" />
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                @if (IsStdEditing || !string.IsNullOrEmpty(node.LowerLimit))
+                                                {
+                                                    <input class="limit-input" @bind="node.LowerLimit" readonly="@(!IsStdEditing)" />
+                                                }
+                                            </td>
+                                            <td class="text-center"><input type="checkbox" @bind="node.ApplyFull"           class="std-chk chk-full" disabled="@(!IsStdEditing)" /></td>
+                                            <td class="text-center">
+                                                @if (!string.IsNullOrWhiteSpace(node.UpperLimit) || !string.IsNullOrWhiteSpace(node.LowerLimit))
+                                                {
+                                                    <input type="checkbox" @bind="node.ApplySampleReduced"  class="std-chk chk-reduced" disabled="@(!IsStdEditing)" />
+                                                }
+                                            </td>
+                                            <td class="text-center"><input type="checkbox" @bind="node.ApplySample"         class="std-chk chk-sample" disabled="@(!IsStdEditing)" /></td>
+                                            <td class="text-center">
+                                                @if (!string.IsNullOrWhiteSpace(node.UpperLimit) || !string.IsNullOrWhiteSpace(node.LowerLimit))
+                                                {
+                                                    <input type="checkbox" @bind="node.ApplySampleStrict"   class="std-chk chk-strict" disabled="@(!IsStdEditing)" />
+                                                }
+                                            </td>
+                                            <td class="text-center"><input type="checkbox" @bind="node.ApplyExempt" @bind:after="() => { if (node.ApplyExempt) { node.ApplyFull = false; node.ApplySampleReduced = false; node.ApplySample = false; node.ApplySampleStrict = false; } }" class="std-chk chk-exempt" disabled="@(!IsStdEditing)" /></td>
+                                            @if (IsStdEditing)
+                                            {
+                                                <td class="text-center">
+                                                    <button class="btn-std-action delete" style="padding: 4px 8px; font-size: 10px;" @onclick="() => DeleteStdNode(node)">刪除</button>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        }
+
+</div>
+
+</div>
+
+
+
+@code {
+    private string ActiveTab = "dashboard";
+    private string StatusFilter = "全部";
+    private InventoryItem? SelectedItem = null;
+    private string PartNumber = "";
+    private string PartName = "";
+    private string PartSpec = "";
+    private string PartType = "A - 整機使用類";
+    private string PartSubItem = "";
+    private string PartInspectMethod = "Normal";
+    private string HighlightPartNo = "";
+
+    private List<string> GetAvailableSubItems()
+    {
+        var cat = PartType switch {
+            "A - 整機使用類" => "整機使用類",
+            "B - 車廂類" => "車廂類",
+            "C - 包裝材料" => "包裝材料類",
+            _ => "整機使用類"
+        };
+        return StdNodes.Where(n => n.Category == cat).Select(n => n.Item).Distinct().ToList();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SearchPart();
+        }
+    }
+
+    private async Task SavePart()
+    {
+        if (string.IsNullOrWhiteSpace(PartNumber))
+        {
+            await JS.InvokeVoidAsync("alert", "請輸入料號");
+            return;
+        }
+
+        var existing = PartMasterList.FirstOrDefault(p => p.PartNo == PartNumber);
+        
+        string methodText = PartInspectMethod switch {
+            "None" => "免驗",
+            "Reduced" => "抽驗(減量)",
+            "Normal" => "抽驗(正常)",
+            "Tightened" => "抽驗(加嚴)",
+            "Full" => "全檢",
+            _ => "抽驗(正常)"
+        };
+        
+        string typeText = PartType.Contains("A") ? "A 類" : 
+                         PartType.Contains("B") ? "B 類" : "C 類";
+
+        if (existing != null)
+        {
+            existing.Type = typeText;
+            existing.SubItem = PartSubItem;
+            existing.InspectMethod = methodText;
+            HighlightPartNo = existing.PartNo;
+            await JS.InvokeVoidAsync("alert", $"料號 [{PartNumber}] 配置已更新成功");
+        }
+        else
+        {
+            var newItem = new PartMasterItem { 
+                PartNo = PartNumber, 
+                PartName = string.IsNullOrEmpty(PartName) ? "新定義項目" : PartName, 
+                Spec = string.IsNullOrEmpty(PartSpec) ? "自定義規格" : PartSpec, 
+                Type = typeText, 
+                SubItem = PartSubItem,
+                InspectMethod = methodText
+            };
+            PartMasterList.Add(newItem);
+            HighlightPartNo = newItem.PartNo;
+            PartCurrentPage = PartTotalPages;
+            await JS.InvokeVoidAsync("alert", $"新料號 [{PartNumber}] 已手動存檔至主檔");
+        }
+    }
+
+    private void ClearForm()
+    {
+        PartNumber = "";
+        PartName = "";
+        PartSpec = "";
+        PartType = "A - 整機使用類";
+        PartSubItem = "";
+        PartInspectMethod = "Normal";
+        HighlightPartNo = "";
+    }
+
+    private async Task SearchPart()
+    {
+        if (string.IsNullOrWhiteSpace(PartNumber)) return;
+
+        var existing = PartMasterList.FirstOrDefault(p => p.PartNo == PartNumber);
+        if (existing != null)
+        {
+            await JS.InvokeVoidAsync("alert", "已有料號");
+            EditPartMaster(existing);
+            HighlightPartNo = existing.PartNo;
+
+            // 計算分頁並跳轉
+            int index = PartMasterList.IndexOf(existing);
+            PartCurrentPage = (index / PartPageSize) + 1;
+        }
+        else
+        {
+            bool confirm = await JS.InvokeAsync<bool>("confirm", "查詢沒有，是否確定要新增？");
+            if (confirm)
+            {
+                var newItem = new PartMasterItem { 
+                    PartNo = PartNumber, 
+                    PartName = "新料項", 
+                    Spec = "待定義規格", 
+                    Type = PartType.Substring(0, 3) + "類", 
+                    SubItem = PartSubItem,
+                    InspectMethod = PartInspectMethod == "None" ? "免驗" : 
+                                    PartInspectMethod == "Full" ? "全檢" : "抽驗(正常)"
+                };
+                PartMasterList.Add(newItem);
+                HighlightPartNo = newItem.PartNo;
+                PartCurrentPage = PartTotalPages;
+                EditPartMaster(newItem);
+            }
+        }
+    }
+
+    private async Task DeletePart()
+    {
+        if (string.IsNullOrWhiteSpace(PartNumber)) return;
+
+        var existing = PartMasterList.FirstOrDefault(p => p.PartNo == PartNumber);
+        if (existing == null)
+        {
+            await JS.InvokeVoidAsync("alert", "找不到該料號，無法刪除");
+            return;
+        }
+
+        bool confirm = await JS.InvokeAsync<bool>("confirm", $"確定要刪除料號 [{PartNumber}] 嗎？");
+        if (confirm)
+        {
+            PartMasterList.Remove(existing);
+            ClearForm();
+            await JS.InvokeVoidAsync("alert", "主檔已刪除");
+        }
+    }
+
+    private void EditPartMaster(PartMasterItem p)
+    {
+        PartNumber = p.PartNo;
+        PartName = p.PartName;
+        PartSpec = p.Spec;
+        PartType = p.Type switch {
+            "A 類" => "A - 整機使用類",
+            "B 類" => "B - 車廂類",
+            "C 類" => "C - 包裝材料",
+            _ => p.Type
+        };
+        PartInspectMethod = p.InspectMethod switch {
+            "免驗" => "None",
+            "抽驗(減量)" => "Reduced",
+            "抽驗(正常)" => "Normal",
+            "抽驗(加嚴)" => "Tightened",
+            "全檢" => "Full",
+            _ => "Normal"
+        };
+        PartSubItem = p.SubItem;
+        StateHasChanged();
+    }
+
+    // 分頁
+    private int PartCurrentPage = 1;
+    private int PartPageSize    = 20;
+    private int PartTotalPages  => (int)Math.Ceiling((double)PartMasterList.Count / PartPageSize);
+    private List<PartMasterItem> PagedPartList
+        => PartMasterList.Skip((PartCurrentPage - 1) * PartPageSize).Take(PartPageSize).ToList();
+
+    protected override void OnInitialized()
+    {
+        ReadTabFromUrl();
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        ReadTabFromUrl();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ReadTabFromUrl()
+    {
+        var uri = new Uri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var tab = query["tab"];
+        if (!string.IsNullOrEmpty(tab)) ActiveTab = tab;
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+
+    private List<TabItem> Tabs = new()
+    {
+        new TabItem { Id = "dashboard",          Label = "電子看板",     Icon = "layout-dashboard" },
+        new TabItem { Id = "records",            Label = "品質紀錄查詢", Icon = "history" },
+        new TabItem { Id = "iqc_form",           Label = "檢驗作業單",   Icon = "clipboard-check" },
+        new TabItem { Id = "new_part",           Label = "新增料號作業", Icon = "plus" },
+        new TabItem { Id = "std_config",         Label = "檢驗項目設定", Icon = "settings"     },
+        new TabItem { Id = "special_acceptance", Label = "特採作業",     Icon = "shield-check" },
+        new TabItem { Id = "anomaly",            Label = "異常管理",     Icon = "alert-circle" }
+       
+    };
+
+    private List<InventoryItem> Inventory = new()
+    {
+        new InventoryItem { Id = "REC-1001", ReceiveNo = "VC54072439IN202603010001", Po = "PO-20260301", LineItem = "10", PartNo = "DALT01-240-205-35", Name = "整機 (上、下座)",  Category = "整機", Status = "待檢驗",     Qty = 5,    Date = "2026/03/01" },
+        new InventoryItem { Id = "REC-1004", ReceiveNo = "VC54072439IN202603020001", Po = "PO-20260302", LineItem = "05", PartNo = "CTKAL-0201-001",  Name = "車廂總成",         Category = "車廂", Status = "待檢驗",     Qty = 10,   Date = "2026/03/02" },
+        new InventoryItem { Id = "REC-1010", ReceiveNo = "VC54072439IN202603030001", Po = "PO-20260303", LineItem = "08", PartNo = "DALT02-203-73-12", Name = "機構外殼組件",     Category = "整機", Status = "待檢驗",     Qty = 100,  Date = "2026/03/03" },
+        new InventoryItem { Id = "REC-1011", ReceiveNo = "VC54072439IN202603040001", Po = "PO-20260304", LineItem = "15", PartNo = "DALT03-150-100-10",Name = "工業電源供應器",   Category = "整機", Status = "待檢驗",     Qty = 50,   Date = "2026/03/04" },
+        new InventoryItem { Id = "REC-1012", ReceiveNo = "VC54072439IN202603050001", Po = "PO-20260305", LineItem = "04", PartNo = "DALT04-420-230-50",Name = "感測器模組",       Category = "整機", Status = "待檢驗",     Qty = 200,  Date = "2026/03/05" },
+        new InventoryItem { Id = "REC-1006", ReceiveNo = "VC54072439IN202602150001", Po = "PO-20260215", LineItem = "01", PartNo = "CTKAL-0201-002",  Name = "車廂底盤組件",     Category = "車廂", Status = "異常-待處置", Qty = 15,   Date = "2026/02/15", Reason = "規格判定：左右間隙量測為 3.5mm (>2mm)；且盤面翔曲。" },
+        new InventoryItem { Id = "REC-1007", ReceiveNo = "VC54072439IN202602200001", Po = "PO-20260220", LineItem = "12", PartNo = "DALT05-200-120-03",Name = "支架固定螺絲",     Category = "整機", Status = "異常-待處置", Qty = 1000, Date = "2026/02/20", Reason = "外觀判定：黑色螺絲未附彈簧墊片與 M8 平墊。" }
+    };
+
+    private List<HistoryRecord> HistoryRecords = new()
+    {
+        new HistoryRecord { Id = 1, DocNo = "VC54072439IN202603020002", Time = "2026/03/02 06:47:30", Status = "待品檢",  Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 10,   Category = "整機", IsSpecial = false },
+        new HistoryRecord { Id = 3, DocNo = "VC54072439IN202602040003", Time = "2026/02/04 06:54:56", Status = "判定拒收", Vendor = "10003-亞律漢", ItemName = "車廂側板-鋁:A6061-T6",  Qty = 50,   Category = "車廂", IsSpecial = false },
+        new HistoryRecord { Id = 5, DocNo = "VC54072439IN202602010008", Time = "2026/02/01 10:20:12", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "素材-鋁:A6061-T6",      Qty = 5000, Category = "整機", IsSpecial = true  },
+        new HistoryRecord { Id = 7, DocNo = "VC54072439IN202601120001", Time = "2026/01/12 03:13:47", Status = "檢驗合格", Vendor = "10003-亞律漢", ItemName = "車廂頂板-鋁:A5052-H32", Qty = 20,   Category = "車廂", IsSpecial = false }
+    };
+
+    private List<SAItem> SpecialAcceptanceList = new()
+    {
+        new SAItem { Po = "PO-20260215", Item = "01", Name = "車廂底盤組件", Reason = "左右間隙 3.5mm (>2mm)" },
+        new SAItem { Po = "PO-20260220", Item = "12", Name = "支架固定螺絲", Reason = "螺絲缺少 Marking 標記" }
+    };
+
+    private void SetActiveTab(string id) { ActiveTab = id; SelectedItem = null; InspJudgments.Clear(); }
+    private string GetTabTitle()         => Tabs.Find(t => t.Id == ActiveTab)?.Label ?? "IQC HUB";
+
+    private void StartInspection(InventoryItem item) { SelectedItem = item; ActiveTab = "iqc_form"; InspJudgments.Clear(); }
+
+    private void InspectFromRecord(HistoryRecord rec)
+    {
+        SelectedItem = new InventoryItem
+        {
+            Id = "REC-TEMP", 
+            ReceiveNo = rec.DocNo,
+            Po = rec.DocNo.Length > 12 ? rec.DocNo[^12..] : "PO-0000",
+            LineItem = "01", Name = rec.ItemName, Category = rec.Category, Qty = rec.Qty,
+            Status = rec.Status, IsSpecial = rec.IsSpecial
+        };
+
+        // 模擬歷史紀錄數據
+        if (rec.Status == "判定拒收")
+        {
+            SelectedItem.SampleQty = 50;
+            SelectedItem.DefectQty = 3;
+            SelectedItem.ResultContent = "發現 3 件工件表面有明顯氧化黑點，且其中 1 件尺寸超出公差範圍 (+0.15mm)。";
+            // 模擬一些判定
+            var stds = GetStdNodesForItem(SelectedItem);
+            foreach(var s in stds.Take(2)) InspJudgments[$"{s.Category}|{s.Item}|{s.CheckPoint}|{s.Standard}"] = "OK";
+            if(stds.Count > 2) 
+            {
+                var ngKey = $"{stds[2].Category}|{stds[2].Item}|{stds[2].CheckPoint}|{stds[2].Standard}";
+                InspJudgments[ngKey] = "NG";
+                SelectedItem.NgDetails[ngKey] = "表面氧化嚴重，黑點直徑 >0.5mm，且分布密集。";
+            }
+        }
+        else if (rec.Status == "檢驗合格")
+        {
+            SelectedItem.SampleQty = 80;
+            if (rec.IsSpecial)
+            {
+                SelectedItem.DefectQty = 2;
+                SelectedItem.ResultContent = "表面有輕微刮傷（長度約 2-3mm），雖超出一般允收標準，但經評估不影響裝配與結構。";
+                SelectedItem.SpecialReason = "因生產排程緊急，經研發確認該外觀微瑕疵不影響裝機功能，且位於內部不影響外觀，同意特採入庫。";
+                
+                // 模擬判定：前幾項 OK，其中一項 NG
+                var stds = GetStdNodesForItem(SelectedItem);
+                foreach(var s in stds.Take(1)) InspJudgments[$"{s.Category}|{s.Item}|{s.CheckPoint}|{s.Standard}"] = "OK";
+                if(stds.Count > 1) 
+                {
+                    var ngKey = $"{stds[1].Category}|{stds[1].Item}|{stds[1].CheckPoint}|{stds[1].Standard}";
+                    InspJudgments[ngKey] = "NG";
+                    SelectedItem.NgDetails[ngKey] = "表面有輕微刮傷（長度約 2-3mm）。";
+                }
+            }
+            else
+            {
+                SelectedItem.DefectQty = 0;
+                SelectedItem.ResultContent = "全數合格，外觀良好，尺寸符合規範。";
+            }
+        }
+
+        ActiveTab = "iqc_form";
+    }
+
+    private string GetStatusClass(string s) => s switch
+    {
+        "檢驗合格" => "status-green", "判定拒收" => "status-red", _ => "status-orange"
+    };
+
+    private Dictionary<string, string> InspJudgments = new();
+    private string GetStdKey(StdNode node) 
+    {
+        if (node == null) return "";
+        return $"{node.Category?.Trim()}|{node.Item?.Trim()}|{node.CheckPoint?.Trim()}|{node.Standard?.Trim()}";
+    }
+
+    private void SetJudgment(string key, string val)
+    {
+        if (InspJudgments.GetValueOrDefault(key) == val)
+            InspJudgments.Remove(key);          // 再次點擊取消
+        else
+            InspJudgments[key] = val;
+        StateHasChanged();
+    }
+
+    // ── 檢驗方式 對應 PartMasterList ─────────────────
+    private PartMasterItem? FindPartMaster(InventoryItem item)
+    {
+        // 1. 首先用 PartNo 精確比對
+        if (!string.IsNullOrEmpty(item.PartNo))
+        {
+            var byNo = PartMasterList.FirstOrDefault(p => p.PartNo == item.PartNo);
+            if (byNo != null) return byNo;
+        }
+        // 2. Fallback: 依名稱模糊匹配
+        var found = PartMasterList.FirstOrDefault(p =>
+            p.PartName.Contains(item.Name, StringComparison.OrdinalIgnoreCase) ||
+            item.Name.Contains(p.PartName, StringComparison.OrdinalIgnoreCase));
+        if (found != null) return found;
+        // 3. 依類別 fallback
+        var typeHint = item.Category switch { "車廂" => "B 類", "包裝" => "C 類", _ => "A 類" };
+        return PartMasterList.FirstOrDefault(p => p.Type == typeHint);
+    }
+
+    private string MapCategoryToStd(string category) => category switch
+    {
+        "車廂" => "車廂類",
+        "包裝" => "包裝材料類",
+        _       => "整機使用類"
+    };
+
+    private List<StdNode> GetStdNodesForItem(InventoryItem item)
+    {
+        var stdCat = MapCategoryToStd(item.Category);
+        var method = FindPartMaster(item)?.InspectMethod ?? "抽驗(正常)";
+        var nodes  = StdNodes.Where(x => x.Category == stdCat);
+        return method switch
+        {
+            "免驗"                    => new List<StdNode>(),
+            "全檢"                    => nodes.Where(x => x.ApplyFull).ToList(),
+            "抽驗(加嚴)"             => nodes.Where(x => x.ApplySampleStrict).ToList(),
+            "抽驗(正常)"             => nodes.Where(x => x.ApplySample).ToList(),
+            "抽驗(減量)"             => nodes.Where(x => x.ApplySampleReduced).ToList(),
+            _                        => nodes.Where(x => x.ApplySample).ToList()
+        };
+    }
+
+    private string GetInspMethodClass(string m) => m switch
+    {
+        "全檢"         => "full",
+        "免驗"         => "exempt",
+        var s when s.Contains("加嚴") => "tight",
+        var s when s.Contains("減量") => "reduced",
+        _             => "normal"
+    };
+
+    private void JudgeOk(string jkey)
+    {
+        if (InspJudgments.GetValueOrDefault(jkey) == "OK") InspJudgments.Remove(jkey);
+        else InspJudgments[jkey] = "OK";
+        StateHasChanged();
+    }
+
+    private void JudgeNg(string jkey)
+    {
+        if (InspJudgments.GetValueOrDefault(jkey) == "NG")
+        {
+            InspJudgments.Remove(jkey);
+            if (SelectedItem != null && SelectedItem.DefectQty > 0) SelectedItem.DefectQty--;
+        }
+        else
+        {
+            InspJudgments[jkey] = "NG";
+            if (SelectedItem != null) SelectedItem.DefectQty++;
+        }
+        StateHasChanged();
+    }
+
+    private RenderFragment RenderStatCard(string title, int value, string color, string trend, bool isUp) => builder =>
+    {
+        var borderCls = color == "blue" ? "stat-blue" : color == "orange" ? "stat-orange" : color == "red" ? "stat-red" : "stat-green";
+        var barCls    = color == "blue" ? "bar-blue"  : color == "orange" ? "bar-orange"  : color == "red" ? "bar-red"  : "bar-green";
+        var trendCls  = isUp ? "trend-up" : "trend-down";
+        var arrowPath = isUp
+            ? "<polyline points='23 18 13.5 8.5 8.5 13.5 1 6'/><polyline points='17 6 23 6 23 12'/>"
+            : "<polyline points='23 6 13.5 15.5 8.5 10.5 1 18'/><polyline points='17 18 23 18 23 12'/>";
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", $"stat-card {borderCls}");
+        builder.AddMarkupContent(2, $@"
+            <div class='stat-card-top'>
+                <p class='stat-label'>{title}</p>
+                <span class='stat-trend {trendCls}'>{trend}
+                    <svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'>{arrowPath}</svg>
+                </span>
+            </div>
+            <h3 class='stat-value-vis'>{value}</h3>
+            <div class='stat-bar'><div class='{barCls}' style='width:60%'></div></div>");
+        builder.CloseElement();
+    };
+
+    private MarkupString GetIcon(string name) => (MarkupString)(name switch
+    {
+        "layout-dashboard" => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='7' height='7'/><rect x='14' y='3' width='7' height='7'/><rect x='14' y='14' width='7' height='7'/><rect x='3' y='14' width='7' height='7'/></svg>",
+        "history"          => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='12 8 12 12 14 14'/><path d='M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5'/></svg>",
+        "clipboard-check"  => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2'/><rect x='9' y='3' width='6' height='4' rx='1'/><path d='m9 12 2 2 4-4'/></svg>",
+        "plus"             => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>",
+        "shield-check"     => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/><path d='m9 12 2 2 4-4'/></svg>",
+        "alert-circle"     => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><line x1='12' y1='8' x2='12' y2='12'/><line x1='12' y1='16' x2='12.01' y2='16'/></svg>",
+        "settings"         => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><line x1='4' y1='6' x2='20' y2='6'/><line x1='4' y1='12' x2='20' y2='12'/><line x1='4' y1='18' x2='20' y2='18'/></svg>",
+        _ => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='10'/></svg>"
+    });
+
+    public class TabItem       { public string Id { get; set; } = ""; public string Label { get; set; } = ""; public string Icon { get; set; } = ""; }
+    public class InventoryItem { public string Id { get; set; } = ""; public string ReceiveNo { get; set; } = ""; public string Po { get; set; } = ""; public string LineItem { get; set; } = ""; public string PartNo { get; set; } = ""; public string Name { get; set; } = ""; public string Category { get; set; } = ""; public string Status { get; set; } = ""; public int Qty { get; set; } public string Date { get; set; } = ""; public string Reason { get; set; } = ""; public string ResultContent { get; set; } = ""; public int SampleQty { get; set; } public int DefectQty { get; set; } public bool IsSpecial { get; set; } public string SpecialReason { get; set; } = ""; public Dictionary<string, string> NgDetails { get; set; } = new(); }
+    public class HistoryRecord { public int Id { get; set; } public string DocNo { get; set; } = ""; public string Time { get; set; } = ""; public string Status { get; set; } = ""; public string Vendor { get; set; } = ""; public string ItemName { get; set; } = ""; public int Qty { get; set; } public string Category { get; set; } = ""; public bool IsSpecial { get; set; } }
+    public class SAItem        { public string Po { get; set; } = ""; public string Item { get; set; } = ""; public string Name { get; set; } = ""; public string Reason { get; set; } = ""; }
+    public class Std           { public string Item { get; set; } = ""; public string Detail { get; set; } = ""; public string Standard { get; set; } = ""; }
+    public class PartMasterItem { public string PartNo { get; set; } = ""; public string PartName { get; set; } = ""; public string Type { get; set; } = ""; public string SubItem { get; set; } = ""; public string InspectMethod { get; set; } = ""; public string Spec { get; set; } = ""; }
+    public class StdNode { public string Category { get; set; } = ""; public string Item { get; set; } = ""; public string InspArea { get; set; } = ""; public string CheckPoint { get; set; } = ""; public string Standard { get; set; } = ""; public bool ApplyFull { get; set; } = true; public bool ApplySampleStrict { get; set; } = true; public bool ApplySample { get; set; } = true; public bool ApplySampleReduced { get; set; } = true; public bool ApplyExempt { get; set; } = false; public string UpperLimit { get; set; } = ""; public string LowerLimit { get; set; } = ""; }
+
+    // ── std_config state ──────────────────────────────────────────
+    private string StdSelCat  = "整機使用類";
+    private string StdSelItem = "螺絲";
+    private HashSet<string> StdExpandedCats = new() { "整機使用類" };
+    private void ToggleStdCat(string cat)  { if (!StdExpandedCats.Add(cat)) StdExpandedCats.Remove(cat); }
+    private void SelectStdItem(string cat, string item) { StdSelCat = cat; StdSelItem = item; StdExpandedCats.Add(cat); }
+
+    // ── Checkbox 聯動邏輯 ──────────────────────────────────────────
+    // 全檢 勾 → 自動勾 正常
+    // 全檢 取消 → 清除 加嚴、正常、減量（全數取消）
+    private void OnFullChanged(StdNode node, bool val)
+    {
+        node.ApplyFull = val;
+        if (val)
+        {
+            node.ApplySample  = true;   // 全檢包含正常
+            node.ApplyExempt  = false;  // 免驗互斥
+        }
+        else
+        {
+            node.ApplySampleStrict  = false;
+            node.ApplySample        = false;
+            node.ApplySampleReduced = false;
+        }
+    }
+
+    // 加嚴 勾 → 自動勾 正常
+    private void OnStrictChanged(StdNode node, bool val)
+    {
+        node.ApplySampleStrict = val;
+        if (val)
+        {
+            node.ApplySample = true;    // 加嚴包含正常
+            node.ApplyExempt = false;
+        }
+    }
+
+    // 正常 → 獨立，無聯動
+    private void OnSampleChanged(StdNode node, bool val)
+    {
+        node.ApplySample = val;
+    }
+
+    // 減量 勾 → 自動勾 正常
+    private void OnReducedChanged(StdNode node, bool val)
+    {
+        node.ApplySampleReduced = val;
+        if (val)
+        {
+            node.ApplySample = true;    // 減量包含正常
+            node.ApplyExempt = false;
+        }
+    }
+
+    // 免驗 勾 → 清空所有其他選項
+    private void OnExemptChanged(StdNode node, bool val)
+    {
+        node.ApplyExempt = val;
+        if (val)
+        {
+            node.ApplyFull          = false;
+            node.ApplySampleStrict  = false;
+            node.ApplySample        = false;
+            node.ApplySampleReduced = false;
+        }
+    }
+
+    private bool IsStdEditing = false;
+
+    private async Task<bool> CheckPermission(string action)
+    {
+        await Task.CompletedTask;
+        return true;
+    }
+
+    private async Task EnterStdEditMode()
+    {
+        if (await CheckPermission("修改檢驗標準"))
+        {
+            IsStdEditing = true;
+        }
+    }
+
+    private async Task SaveStdChanges()
+    {
+        IsStdEditing = false;
+        await JS.InvokeVoidAsync("alert", "檢驗標準主檔已成功存檔");
+    }
+
+    private async Task PrepareAddStdNode()
+    {
+        if (await CheckPermission("新增檢驗項目"))
+        {
+            var newNode = new StdNode { 
+                Category = StdSelCat, 
+                Item = StdSelItem, 
+                InspArea = "新項", 
+                CheckPoint = "待定義", 
+                Standard = "請輸入檢驗規範..." 
+            };
+            StdNodes.Add(newNode);
+            IsStdEditing = true; // 自動進入編輯模式
+        }
+    }
+
+    private async Task DeleteStdNode(StdNode node)
+    {
+        if (await CheckPermission("刪除檢驗項目"))
+        {
+            StdNodes.Remove(node);
+        }
+    }
+
+    private List<StdNode> StdNodes = new()
+    {
+        // 整機使用類 — 螺絲
+        new StdNode { Category="整機使用類", Item="螺絲",     InspArea="外觀",     CheckPoint="鎖緊狀況",     Standard="有無確實鎖緊",                        ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="整機使用類", Item="螺絲",     InspArea="外觀",     CheckPoint="標記 (Marking)",   Standard="有無標記 marking",                      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="整機使用類", Item="螺絲",     InspArea="外觀",     CheckPoint="特殊螺絲",     Standard="黑色螺絲鎖附需有彈簧墊片與 M8 平墊", ApplyFull=true, ApplySampleStrict=true, ApplySample=false, ApplySampleReduced=false, ApplyExempt=false },
+        // 整機使用類 — 骨架、料件
+        new StdNode { Category="整機使用類", Item="骨架、料件", InspArea="外觀",     CheckPoint="外觀",       Standard="生锨不得有",                              ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 整機使用類 — 素材/板料
+        new StdNode { Category="整機使用類", Item="素材/板料", InspArea="規格",     CheckPoint="尺寸",       Standard="符合尺寸規格要求 (±0.1mm)",           ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="整機使用類", Item="素材/板料", InspArea="外觀",     CheckPoint="表面",       Standard="表面不得有嚴重刮傷、氧化或變色",      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 整機使用類 — 封板
+        new StdNode { Category="整機使用類", Item="封板",     InspArea="外觀",     CheckPoint="外觀",       Standard="刷傷、掉漆不得有",                      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 整機使用類 — f
+        new StdNode { Category="整機使用類", Item="R 銷",    InspArea="安裝位向", CheckPoint="角度方向", Standard="角度方向要正確",                      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 車廂類 — 螺絲
+        new StdNode { Category="車廂類", Item="螺絲", InspArea="規格(拒力値)", CheckPoint="拒力値標準", Standard="盤面螺帽鎖附拒力 5.2N·m",          ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="螺絲", InspArea="外觀",     CheckPoint="鎖緊狀況",     Standard="有無確實鎖緊",                        ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="螺絲", InspArea="外觀、手感", CheckPoint="標記 (Marking)", Standard="有無標記 marking",                      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="螺絲", InspArea="外觀、手感", CheckPoint="特殊螺絲",     Standard="月牙半月型螺絲需鎖緊",                ApplyFull=true, ApplySampleStrict=true, ApplySample=false, ApplySampleReduced=false, ApplyExempt=false },
+        // 車廂類 — 盤面
+        new StdNode { Category="車廂類", Item="盤面", InspArea="規格(尺寸)", CheckPoint="平整度與間隙", Standard="翔曲不得有",                            ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="盤面", InspArea="規格(尺寸)", CheckPoint="平整度與間隙", Standard="上下間隙 (gap) 不得超出 1mm",           ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false, UpperLimit="0.5 mm", LowerLimit="0.5 mm" },
+        new StdNode { Category="車廂類", Item="盤面", InspArea="規格(尺寸)", CheckPoint="平整度與間隙", Standard="左右間隙不超出 2mm",                     ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false, UpperLimit="1 mm",  LowerLimit="1 mm" },
+        new StdNode { Category="車廂類", Item="盤面", InspArea="規格(尺寸)", CheckPoint="凸出物限制",     Standard="凸出 (M字型、L字型) 不得超出 3mm",     ApplyFull=true, ApplySampleStrict=true, ApplySample=false, ApplySampleReduced=false, ApplyExempt=false, UpperLimit="3 mm",  LowerLimit="0 mm" },
+        new StdNode { Category="車廂類", Item="盤面", InspArea="表面處理",   CheckPoint="電鍍/皮膜",     Standard="表面皮膜需均勻，不得有脫落",          ApplyFull=false, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true, ApplyExempt=false },
+        // 車廂類 — 車廂
+        new StdNode { Category="車廂類", Item="車廂", InspArea="外觀",     CheckPoint="潔淨度",         Standard="潔淨度不得有髒污",                      ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="車廂", InspArea="結構",     CheckPoint="焊接點",         Standard="焊接點需平整且無氣孔",                  ApplyFull=true, ApplySampleStrict=true, ApplySample=false, ApplySampleReduced=false, ApplyExempt=false },
+        new StdNode { Category="車廂類", Item="車廂", InspArea="結構",     CheckPoint="密合度",         Standard="門板與車體間隙需小於 0.5mm",            ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 包裝材料類 — 包裝盒
+        new StdNode { Category="包裝材料類", Item="包裝盒", InspArea="外觀", CheckPoint="外裝完整性", Standard="外盒不得有毁損、受潮、污潬痕跡",   ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        new StdNode { Category="包裝材料類", Item="包裝盒", InspArea="規格", CheckPoint="尺寸規格",       Standard="尺寸誤差不超出 ±3mm",                    ApplyFull=true, ApplySampleStrict=true, ApplySample=true, ApplySampleReduced=true,  ApplyExempt=false },
+        // 包裝材料類 — 緩衜材
+        new StdNode { Category="包裝材料類", Item="緩衜材", InspArea="外觀", CheckPoint="材質確認",       Standard="緩衝材密度滿足 25kg/m³ 以上",             ApplyFull=false, ApplySampleStrict=false, ApplySample=true, ApplySampleReduced=true, ApplyExempt=true },
+    };
+
+    private List<PartMasterItem> PartMasterList = new()
+    {
+        // ── 素材-鋁 A6061-T6 板料系列 ──
+        new PartMasterItem { PartNo = "DALT01-240-205-35", PartName = "素材-鋁:A6061-T6",      Spec = "板料:240x205x35t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT01-395-170-71", PartName = "素材-鋁:A6061-T6",      Spec = "板料:395x170x71t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT02-203-73-12",  PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:203x73x12t(mm)",   Type = "A 類", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "DALT02-320-180-20", PartName = "素材-鋁:A6061-T6貼模",  Spec = "板料:320x180x20t(mm)",  Type = "A 類", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "DALT03-150-100-10", PartName = "素材-鋁:A6061-T6",      Spec = "板料:150x100x10t(mm)",  Type = "A 類", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "DALT03-280-145-25", PartName = "素材-鋁:A6061-T6",      Spec = "板料:280x145x25t(mm)",  Type = "A 類", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "DALT04-420-230-50", PartName = "素材-鋁:A6061-T6",      Spec = "板料:420x230x50t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "DALT04-500-310-65", PartName = "素材-鋁:A6061-T6",      Spec = "板料:500x310x65t(mm)",  Type = "A 類", InspectMethod = "抽驗(正常)" },
+        // ── 素材-鋁 A5052-H32 板料系列 ──
+        new PartMasterItem { PartNo = "DALT05-200-120-03", PartName = "素材-鋁:A5052-H32",     Spec = "板料:200x120x3t(mm)",   Type = "A 類", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "DALT05-350-200-05", PartName = "素材-鋁:A5052-H32",     Spec = "板料:350x200x5t(mm)",   Type = "A 類", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "DALT06-480-300-08", PartName = "素材-鋁:A5052-H32",     Spec = "板料:480x300x8t(mm)",   Type = "A 類", InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "DALT06-600-400-10", PartName = "素材-鋁:A5052-H32",     Spec = "板料:600x400x10t(mm)",  Type = "A 類", InspectMethod = "免驗"       },
+        // ── 車廂類鋁型材系列 ──
+        new PartMasterItem { PartNo = "CTKAL-0201-001",    PartName = "車廂底板-鋁:A6061-T6",  Spec = "板料:600x400x15t(mm)",  Type = "B 類", InspectMethod = "全檢"       },
+        new PartMasterItem { PartNo = "CTKAL-0201-002",    PartName = "車廂側板-鋁:A6061-T6",  Spec = "板料:600x250x10t(mm)",  Type = "B 類", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "CTKAL-0202-001",    PartName = "車廂頂板-鋁:A5052-H32", Spec = "板料:600x400x5t(mm)",   Type = "B 類", InspectMethod = "抽驗(正常)" },
+        new PartMasterItem { PartNo = "CTKAL-0203-001",    PartName = "車廂前門-鋁:A6061-T6",  Spec = "板料:400x300x12t(mm)",  Type = "B 類", InspectMethod = "抽驗(加嚴)" },
+        new PartMasterItem { PartNo = "CTKAL-0204-001",    PartName = "導軌壓板-鋁:A6061-T6",  Spec = "板料:250x80x20t(mm)",   Type = "B 類", InspectMethod = "全檢"       },
+        // ── 包裝材料類 ──
+        new PartMasterItem { PartNo = "PKG-0301-001",      PartName = "外箱瓦楞紙板 5層B浪",   Spec = "箱規:600x400x350(mm)",  Type = "C 類", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "PKG-0301-002",      PartName = "內襯 EPE 珍珠棉 30mm",  Spec = "片規:580x380x30t(mm)",  Type = "C 類", InspectMethod = "免驗"       },
+        new PartMasterItem { PartNo = "PKG-0302-001",      PartName = "防靜電袋 PE 300×400",   Spec = "袋規:300x400mm",        Type = "C 類", InspectMethod = "抽驗(減量)" },
+        new PartMasterItem { PartNo = "PKG-0303-001",      PartName = "乾燥劑袋 50g 矽膠",     Spec = "重量:50g / 單包",       Type = "C 類", InspectMethod = "免驗"       },
+    };
+}

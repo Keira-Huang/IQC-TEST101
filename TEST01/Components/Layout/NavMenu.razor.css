@@ -1,0 +1,185 @@
+/* ── 保留原始 toggler / scrollable 基礎 ── */
+.navbar-toggler {
+    appearance: none;
+    cursor: pointer;
+    width: 3.5rem;
+    height: 2.5rem;
+    color: white;
+    position: absolute;
+    top: 0.5rem;
+    right: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255, 255, 255, 0.55%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") no-repeat center/1.75rem rgba(255, 255, 255, 0.1);
+}
+
+.navbar-toggler:checked {
+    background-color: rgba(255, 255, 255, 0.5);
+}
+
+.top-row {
+    height: 3.5rem;
+    background-color: rgba(0, 0, 0, 0.4);
+}
+
+.navbar-brand {
+    font-size: 1.1rem;
+}
+
+.nav-scrollable {
+    display: none;
+}
+
+.navbar-toggler:checked~.nav-scrollable {
+    display: block;
+}
+
+@media (min-width: 641px) {
+    .navbar-toggler {
+        display: none;
+    }
+
+    .nav-scrollable {
+        display: block;
+        height: calc(100vh - 3.5rem);
+        overflow-y: auto;
+    }
+}
+
+/* ══════════════════════════════════════════
+   IQC HUB 手風琴群組
+══════════════════════════════════════════ */
+
+.iqc-nav-group {
+    margin: 8px 0;
+}
+
+/* ── 群組標題按鈕 ── */
+.iqc-nav-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+}
+
+.iqc-nav-header:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+}
+
+.iqc-nav-header-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.iqc-nav-title {
+    font-style: italic;
+    color: #60a5fa;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+}
+
+/* ── 展開箭頭旋轉 ── */
+.iqc-nav-arrow {
+    transition: transform 0.2s ease;
+    color: #4b5563;
+    flex-shrink: 0;
+}
+
+.iqc-nav-group.open .iqc-nav-arrow {
+    transform: rotate(180deg);
+    color: #60a5fa;
+}
+
+/* ── 子選單展開/收合 ── */
+.iqc-nav-items {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.25s ease, opacity 0.2s;
+    opacity: 0;
+}
+
+.iqc-nav-group.open .iqc-nav-items {
+    max-height: 400px;
+    opacity: 1;
+}
+
+/* ── 子選單項目 ── */
+.iqc-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 16px 9px 38px;
+    color: #6b7280;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    text-decoration: none;
+    border-radius: 6px;
+    margin: 1px 6px;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    position: relative;
+}
+
+.iqc-nav-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+}
+
+.iqc-nav-item.active {
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    font-weight: 700;
+}
+
+.iqc-nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 60%;
+    background: #3b82f6;
+    border-radius: 99px;
+}
+
+/* ── 紅橙色 Badge ── */
+.nav-badge {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 99px;
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.nav-badge.orange {
+    background: #f97316;
+    color: #fff;
+}
+
+.nav-badge.red {
+    background: #ef4444;
+    color: #fff;
+}

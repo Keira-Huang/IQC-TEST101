@@ -1,0 +1,187 @@
+/* --- 基礎佈局與字體 --- */
+html, body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: #f8fafc;
+    color: #1e293b;
+    height: 100%;
+    margin: 0;
+}
+
+/* --- 卡片與區塊容器 --- */
+.iqc-animate.page-section {
+    padding: 20px;
+    height: calc(100vh - 80px); /* 關鍵：確保主區域高度撐開，80px 依導覽列調整 */
+    box-sizing: border-box;
+}
+
+/* 左右分欄總容器 */
+.master-detail-container {
+    display: flex;
+    gap: 20px;
+    height: 100%; /* 繼承 page-section 的高度 */
+    align-items: stretch; /* 關鍵：讓左右兩個白框等高，強迫拉到底 */
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column; /* 讓內部元件可以自適應垂直排列 */
+}
+
+/* --- 左側表單樣式 --- */
+.form-panel {
+    flex: 0 0 400px; /* 固定寬度 400px */
+    padding: 0; /* 改由 dark-header 和 form-body 控制 padding */
+    overflow-y: auto; /* 如果表單內容太多可以自己捲動 */
+}
+
+/* 黑色標題區塊 */
+.dark-header {
+    background: #1e293b;
+    color: white;
+    padding: 20px;
+    border-radius: 12px 12px 0 0;
+}
+
+.form-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* --- 欄位佈局 --- */
+.flex-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.field-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: 0.025em;
+}
+
+.field-input, .field-select {
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+/* --- 檢驗方式設定：改為一筆一筆往下列且靠左 --- */
+.inspection-button-group {
+    display: flex;
+    flex-direction: column; /* 垂直排列 */
+    gap: 12px;
+    padding: 5px 0;
+    align-items: flex-start; /* 靠左 */
+}
+
+.method-option {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 14px;
+    gap: 10px; /* 圓圈與文字間距 */
+}
+
+    .method-option input[type="radio"] {
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+    }
+
+/* --- 右側清單樣式 --- */
+.list-panel {
+    flex: 1; /* 佔滿剩餘寬度 */
+    padding: 20px;
+    overflow: hidden; /* 避免外層出現雙捲軸 */
+}
+
+/* 標題與標籤 */
+.list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+/* 表格滾動區域：優化捲動範圍往下延伸 */
+.table-wrapper {
+    flex: 1; /* 撐開剩餘垂直高度 */
+    overflow-y: auto;
+    border: 1px solid #f1f5f9;
+    border-radius: 8px;
+    padding-bottom: 60px; /* 關鍵：讓資料能往上捲動多一點，底部留白 */
+}
+
+/* 表格固定標題 */
+.iqc-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .iqc-table th {
+        background: #f8fafc;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 12px;
+        border-bottom: 2px solid #e2e8f0;
+        text-align: left;
+        font-size: 13px;
+        color: #64748b;
+    }
+
+    .iqc-table td {
+        padding: 12px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 14px;
+    }
+
+/* --- 按鈕樣式 --- */
+.form-actions-row {
+    display: flex;
+    gap: 8px;
+    margin-top: auto; /* 將按鈕推到底部 */
+    padding-top: 20px;
+}
+
+.btn-action {
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+    .btn-action.save {
+        background: #2563eb;
+        color: white;
+        flex: 2;
+    }
+
+    .btn-action.search {
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        flex: 1;
+    }
+
+    .btn-action.clear {
+        background: #fff1f2;
+        color: #e11d48;
+        flex: 1;
+    }
+
+    .btn-action:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+    }
