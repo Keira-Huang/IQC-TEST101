@@ -274,8 +274,6 @@
                                                 <th>檢查區域</th>
                                                 <th>檢查項目</th>
                                                 <th>檢驗標準與要求</th>
-                                                <th class="text-center std-th-limit">上限値</th>
-                                                <th class="text-center std-th-limit">下限値</th>
                                                 <th class="text-center" style="width:90px;">判定</th>
                                                 <th style="width:190px;">NG 原因</th>
                                             </tr>
@@ -297,14 +295,12 @@
                                                 <tr class="hoverable" style="height:46px;">
                                                     <td><span class="tag-blue">@node.InspArea</span></td>
                                                     <td class="td-bold">@node.CheckPoint</td>
-                                                    <td class="td-gray">@node.Standard</td>
-                                                    <td class="text-center">
-                                                        @if (!string.IsNullOrEmpty(node.UpperLimit))
-                                                        { <input class="limit-input" value="@node.UpperLimit" readonly /> }
-                                                    </td>
-                                                    <td class="text-center">
-                                                        @if (!string.IsNullOrEmpty(node.LowerLimit))
-                                                        { <input class="limit-input" value="@node.LowerLimit" readonly /> }
+                                                    <td class="td-gray">
+                                                        @node.Standard
+                                                        @if (!string.IsNullOrWhiteSpace(node.UpperLimit) || !string.IsNullOrWhiteSpace(node.LowerLimit))
+                                                        {
+                                                            <button class="btn-outline-blue" style="font-size:11px; padding:2px 6px; margin-left:8px; border-radius:4px; display:inline-flex; align-items:center; gap:2px;" @onclick="() => OpenDataRecordModal(node)">📊 數據紀錄</button>
+                                                        }
                                                     </td>
                                                     <td class="text-center">
                                                         <div class="judge-btns" style="justify-content:flex-start;">
@@ -436,6 +432,40 @@
                                                 核准人員：MGR-05 (廖主管) | 核准時間：@DateTime.Now.ToString("yyyy/MM/dd") 14:20:15
                                             </div>
                                         }
+                                    </div>
+                                </div>
+                            }
+
+                            @if (DataRecordNode != null)
+                            {
+                                var key = GetStdKey(DataRecordNode);
+                                int qty = SelectedItem?.SampleQty ?? 0;
+                                <div style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999;">
+                                    <div class="card" id="data-record-modal" style="width: 400px; max-height: 80%; overflow-y: auto; background:#fff; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,0.1); display:flex; flex-direction:column; position: absolute; top:50%; left:50%; transform: translate(-50%, -50%); margin:0;">
+                                        <div class="dark-header" id="data-record-header" style="background:#2563eb; color:#fff; padding:15px; border-bottom:1px solid #e5e7eb; border-radius:12px 12px 0 0; display:flex; justify-content:space-between; align-items:center;">
+                                            <span class="dark-header-title" style="color:#fff;">數據紀錄列表</span>
+                                            <span style="font-size:12px; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:4px;">需填寫: @qty 筆</span>
+                                        </div>
+                                        <div class="form-body" style="padding: 20px; flex:1; overflow-y:auto;">
+                                            <p style="font-size:13px; color:#64748b; margin-bottom:15px; font-weight:700;">@DataRecordNode.CheckPoint: <span style="font-weight:400; color:#334155;">@DataRecordNode.Standard</span></p>
+                                            <div style="display:flex; flex-direction:column; gap:10px;">
+                                                @for (int i = 0; i < qty; i++)
+                                                {
+                                                    var idx = i;
+                                                    <div style="display:flex; align-items:center; gap:10px; padding:5px; border-bottom:1px dashed #e2e8f0;">
+                                                        <span style="font-size:12px; color:#64748b; min-width:60px;">量測 # @(idx+1)</span>
+                                                        <input class="field-input" placeholder="錄入量測值..." @bind="DataRecordings[key][idx]" style="flex:1; height:32px; font-size:13px;" />
+                                                    </div>
+                                                }
+                                                @if(qty == 0)
+                                                {
+                                                    <p style="font-size:12px; color:#ef4444; font-style:italic; text-align:center;">請先於左下方輸入「抽樣數量」。</p>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="form-actions-row" style="padding: 15px 20px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px; margin-top:0;">
+                                            <button class="btn-action save" style="padding: 8px 18px;" @onclick="() => DataRecordNode = null">確定 / 關閉</button>
+                                        </div>
                                     </div>
                                 </div>
                             }
@@ -898,7 +928,7 @@
         {
             <div class="iqc-animate page-section">
                 <div class="master-detail-container">
-                    @* 左側：新增表單 *@
+                    @* 左側：新增/編輯表單 *@
                     <div class="card form-panel">
                         <div class="dark-header">
                             <div class="dark-header-left">
@@ -912,9 +942,9 @@
                         <div class="form-body">
                             <div class="newpart-form-stack">
                                 <div class="flex-field">
-                                    <label class="field-label">區域類別（對應 InspArea）</label>
+                                    <label class="field-label">區域類別 (InspArea)</label>
                                     <select class="field-select" @bind="NgNewCategory">
-                                        <option value="">通用（所有區域）</option>
+                                        <option value="">通用 (所有區域)</option>
                                         <option value="外觀">外觀</option>
                                         <option value="規格">規格</option>
                                         <option value="包裝">包裝</option>
@@ -926,10 +956,13 @@
                                     <input class="field-input" placeholder="請輸入不良原因描述..." @bind="NgNewReason" @bind:event="oninput" />
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-actions-row" style="padding:0 20px 20px;">
-                            <button class="btn-action save" @onclick="AddNgReason">新增</button>
-                            <button class="btn-action clear" @onclick='() => { NgNewReason = ""; NgNewCategory = ""; }'>清除</button>
+                            
+                            @* 表單操作按鈕 *@
+                            <div class="form-actions-row">
+                                <button class="btn-action save" @onclick="SaveNgReason">儲存</button>
+                                <button class="btn-action clear" @onclick="ClearNgForm">清除</button>
+                                <button class="btn-action delete" @onclick="DeleteNgReason" disabled="@(SelectedNgReason == null)">刪除</button>
+                            </div>
                         </div>
                     </div>
 
@@ -943,10 +976,9 @@
                             <table class="iqc-table">
                                 <thead>
                                     <tr>
-                                        <th class="text-center">序號</th>
+                                        <th class="text-center" style="width: 50px;">序號</th>
                                         <th>區域</th>
                                         <th>NG 原因描述</th>
-                                        <th class="text-center">操作</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -955,7 +987,10 @@
                                     {
                                         ngIdx++;
                                         var capturedR = r;
-                                        <tr class="hoverable">
+                                        var isHighlighted = SelectedNgReason == capturedR;
+                                        <tr class="hoverable @(isHighlighted ? "row-highlight-orange" : "")" 
+                                            @ondblclick="() => SelectNgReason(capturedR)" 
+                                            style="cursor: pointer;">
                                             <td class="text-center td-gray">@ngIdx.ToString("D3")</td>
                                             <td>
                                                 @if (string.IsNullOrEmpty(capturedR.Category))
@@ -964,15 +999,13 @@
                                                 { <span class="tag-blue">@capturedR.Category</span> }
                                             </td>
                                             <td class="td-name">@capturedR.Reason</td>
-                                            <td class="text-center">
-                                                <button class="btn-dark-sm" style="background:#ef4444; border-color:#ef4444;" @onclick="() => NgReasonMaster.Remove(capturedR)">刪除</button>
-                                            </td>
                                         </tr>
                                     }
                                 </tbody>
                             </table>
                         </div>
                     </div>
+
                 </div>
             </div>
         }
@@ -992,6 +1025,33 @@
     private DateTime? EndDate { get; set; } = null;
     private InventoryItem? SelectedItem = null;
     private string PartNumber = "";
+    
+    // 數據紀錄暫存字典
+    private Dictionary<string, List<string>> DataRecordings = new();
+    private StdNode? DataRecordNode = null;
+
+    private void OpenDataRecordModal(StdNode node)
+    {
+        DataRecordNode = node;
+        _ = JS.InvokeVoidAsync("makeDraggable", "data-record-modal", "data-record-header");
+        var key = GetStdKey(node);
+        var qty = SelectedItem?.SampleQty ?? 0;
+        
+        if (!DataRecordings.ContainsKey(key))
+        {
+            DataRecordings[key] = new List<string>();
+        }
+        
+        while (DataRecordings[key].Count < qty)
+        {
+            DataRecordings[key].Add("");
+        }
+        
+        if (DataRecordings[key].Count > qty && qty > 0)
+        {
+            DataRecordings[key] = DataRecordings[key].Take(qty).ToList();
+        }
+    }
     private string PartName = "";
     private string PartSpec = "";
 
@@ -999,13 +1059,51 @@
     private string NgNewReason = "";
     private string NgNewCategory = "";
     private Dictionary<string, string> NgReasonSelections = new();
+    private NgReasonItem? SelectedNgReason = null;
 
-    private void AddNgReason()
+    private void SelectNgReason(NgReasonItem r)
+    {
+        SelectedNgReason = r;
+        NgNewCategory = r.Category;
+        NgNewReason = r.Reason;
+    }
+
+    private void ClearNgForm()
+    {
+        SelectedNgReason = null;
+        NgNewCategory = "";
+        NgNewReason = "";
+    }
+
+    private async Task SaveNgReason()
     {
         if (string.IsNullOrWhiteSpace(NgNewReason)) return;
-        NgReasonMaster.Add(new NgReasonItem { Category = NgNewCategory, Reason = NgNewReason.Trim() });
-        NgNewReason = "";
-        NgNewCategory = "";
+
+        if (SelectedNgReason != null)
+        {
+            SelectedNgReason.Category = NgNewCategory;
+            SelectedNgReason.Reason = NgNewReason.Trim();
+            await JS.InvokeVoidAsync("alert", "NG 原因已更新成功");
+        }
+        else
+        {
+            NgReasonMaster.Add(new NgReasonItem { Category = NgNewCategory, Reason = NgNewReason.Trim() });
+            await JS.InvokeVoidAsync("alert", "新原因已手動存檔至主檔");
+        }
+        ClearNgForm();
+    }
+
+    private async Task DeleteNgReason()
+    {
+        if (SelectedNgReason == null) return;
+        
+        bool confirm = await JS.InvokeAsync<bool>("confirm", $"確定要刪除 NG 原因 [{SelectedNgReason.Reason}] 嗎？");
+        if (confirm)
+        {
+            NgReasonMaster.Remove(SelectedNgReason);
+            ClearNgForm();
+            await JS.InvokeVoidAsync("alert", "已刪除");
+        }
     }
 
     private List<NgReasonItem> NgReasonMaster = new()
